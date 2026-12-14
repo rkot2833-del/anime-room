@@ -9,6 +9,29 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Прокси-поиск через актуальное API AniLiberty (обходит блокировки браузера)
+app.get('/api/search', async (req, res) => {
+    try {
+        const q = encodeURIComponent(req.query.q || '');
+        const response = await fetch(`https://aniliberty.top{q}`);
+        const data = await response.json();
+        res.json(data);
+    } catch (err) {
+        res.status(500).json({ error: 'Ошибка запроса к базе' });
+    }
+});
+
+// Получение списка серий выбранного аниме
+app.get('/api/release/:id', async (req, res) => {
+    try {
+        const response = await fetch(`https://aniliberty.top{req.params.id}`);
+        const data = await response.json();
+        res.json(data);
+    } catch (err) {
+        res.status(500).json({ error: 'Ошибка загрузки серий' });
+    }
+});
+
 io.on('connection', (socket) => {
     socket.on('join-room', (roomId) => socket.join(roomId));
     socket.on('video-action', (data) => socket.to(data.room).emit('video-action', data));
