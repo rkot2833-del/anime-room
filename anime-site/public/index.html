@@ -7,16 +7,11 @@
     <script src="https://jsdelivr.net"></script>
     <style>
         :root {
-            --bg-main: #0b0b0f;
-            --bg-card: #14141c;
-            --bg-hover: #1e1e2a;
-            --accent: #8b5cf6;
-            --accent-hover: #7c3aed;
-            --text-main: #f3f4f6;
-            --text-muted: #9ca3af;
+            --bg-main: #0b0b0f; --bg-card: #14141c; --bg-hover: #1e1e2a;
+            --accent: #8b5cf6; --text-main: #f3f4f6; --text-muted: #9ca3af;
             --border: rgba(255, 255, 255, 0.08);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
         body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
         header { height: 64px; background: #14141c; border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
         .logo { font-size: 18px; font-weight: 700; color: #fff; white-space: nowrap; }
@@ -25,8 +20,8 @@
         .search-box input { flex: 1; background: transparent; border: none; padding: 10px 14px; color: #fff; font-size: 14px; outline: none; }
         .search-box button { background: var(--accent); color: #fff; border: none; padding: 0 18px; font-weight: 600; cursor: pointer; }
         .room-box { display: flex; align-items: center; gap: 8px; }
-        .room-box input { background: #1c1c26; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: #fff; width: 150px; font-size: 13px; outline: none; }
-        .btn { background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .room-box input { background: #1c1c26; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: #fff; width: 140px; font-size: 13px; outline: none; }
+        .btn { background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
         .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; }
         .status-dot.online { background: #10b981; box-shadow: 0 0 8px #10b981; }
         .layout { display: flex; flex: 1; overflow: hidden; }
@@ -36,11 +31,11 @@
         .anime-card { display: flex; gap: 12px; padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
         .anime-card:hover { background: var(--bg-hover); border-color: var(--accent); }
         .anime-card img { width: 60px; height: 85px; object-fit: cover; border-radius: 8px; background: #222; }
-        .anime-info { display: flex; flex-direction: column; justify-content: center; gap: 4px; overflow: hidden; }
+        .anime-info { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
         .anime-title { font-size: 14px; font-weight: 600; color: #fff; }
         .anime-meta { font-size: 12px; color: var(--text-muted); }
         .stage { flex: 1; display: flex; flex-direction: column; overflow-y: auto; background: #07070a; }
-        .video-wrapper { width: 100%; background: #000; aspect-ratio: 16/9; max-height: 68vh; display: flex; align-items: center; justify-content: center; }
+        .video-wrapper { width: 100%; background: #000; aspect-ratio: 16/9; max-height: 68vh; }
         video { width: 100%; height: 100%; outline: none; }
         .details-bar { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
         .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; flex-wrap: wrap; }
@@ -55,7 +50,7 @@
         .ep-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
         .chat { width: 320px; background: var(--bg-card); border-left: 1px solid var(--border); display: flex; flex-direction: column; }
         .messages { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .msg { background: rgba(255,255,255,0.04); padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; }
+        .msg { background: rgba(255,255,255,0.04); padding: 8px 12px; border-radius: 10px; font-size: 13px; }
         .msg.sys { background: rgba(139, 92, 246, 0.12); color: #c4b5fd; font-size: 12px; text-align: center; }
         .msg strong { color: var(--accent); display: block; font-size: 11px; margin-bottom: 2px; }
         .chat-form { padding: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
@@ -90,9 +85,7 @@
         </div>
     </div>
     <div class="stage">
-        <div class="video-wrapper">
-            <video id="player" controls playsinline></video>
-        </div>
+        <div class="video-wrapper"><video id="player" controls playsinline></video></div>
         <div class="details-bar">
             <div class="title-row">
                 <div>
@@ -100,9 +93,9 @@
                     <div class="anime-meta" style="margin-top: 4px;">Озвучка: AniLibria</div>
                 </div>
                 <div class="quality-tabs" id="qualityTabs" style="display: none;">
-                    <button class="q-btn" onclick="setQuality('fhd', this)">1080p</button>
-                    <button class="q-btn active" onclick="setQuality('hd', this)">720p</button>
-                    <button class="q-btn" onclick="setQuality('sd', this)">480p</button>
+                    <button class="q-btn" onclick="setQuality('hls_1080', this)">1080p</button>
+                    <button class="q-btn active" onclick="setQuality('hls_720', this)">720p</button>
+                    <button class="q-btn" onclick="setQuality('hls_480', this)">480p</button>
                 </div>
             </div>
             <div class="episodes-grid" id="episodesGrid"></div>
@@ -111,9 +104,7 @@
     </div>
     <div class="chat">
         <div class="panel-title">Чат комнаты</div>
-        <div class="messages" id="messages">
-            <div class="msg sys">Создай комнату сверху и скинь её название другу</div>
-        </div>
+        <div class="messages" id="messages"><div class="msg sys">Создай комнату сверху и скинь её название другу</div></div>
         <div class="chat-form">
             <input type="text" id="msgInput" placeholder="Сообщение..." onkeypress="if(event.key==='Enter') sendMsg()">
             <button class="btn" onclick="sendMsg()">Отправить</button>
@@ -127,9 +118,9 @@
     const hls = new Hls();
     let currentRoom = '';
     let isRemoteAction = false;
-    let currentEpisodes = {};
-    let currentEpNum = null;
-    let currentQuality = 'hd';
+    let currentEpisodes = [];
+    let currentEpIndex = 0;
+    let currentQuality = 'hls_720';
 
     function joinRoom() {
         currentRoom = document.getElementById('roomInput').value.trim();
@@ -146,24 +137,23 @@
         resultsBox.innerHTML = 'Загрузка...';
 
         try {
-            const apiUrl = 'https://anilibria.tv' + encodeURIComponent(query);
-            const res = await fetch(apiUrl);
-            const data = await res.json();
+            const res = await fetch('/api/search?q=' + encodeURIComponent(query));
+            const list = await res.json();
             resultsBox.innerHTML = '';
 
-            if (!data.list || data.list.length === 0) {
+            if (!Array.isArray(list) || list.length === 0) {
                 resultsBox.innerHTML = 'Ничего не найдено';
                 return;
             }
 
-            data.list.forEach(anime => {
+            list.forEach(anime => {
                 const card = document.createElement('div');
                 card.className = 'anime-card';
-                const year = (anime.season && anime.season.year) ? anime.season.year : '';
-                const eps = (anime.type && anime.type.episodes) ? anime.type.episodes : '?';
-                const poster = 'https://anilibria.tv' + anime.posters.small.url;
-                card.innerHTML = '<img src="' + poster + '" alt=""><div class="anime-info"><div class="anime-title">' + anime.names.ru + '</div><div class="anime-meta">' + year + ' • Серий: ' + eps + '</div></div>';
-                card.onclick = () => loadAnime(anime, true);
+                const poster = anime.poster?.src ? 'https://aniliberty.top' + anime.poster.src : '';
+                const year = anime.year || '';
+                const eps = anime.episodes_total || '?';
+                card.innerHTML = '<img src="' + poster + '" alt=""><div class="anime-info"><div class="anime-title">' + anime.name.main + '</div><div class="anime-meta">' + year + ' • Серий: ' + eps + '</div></div>';
+                card.onclick = () => fetchAndLoadAnime(anime.id, true);
                 resultsBox.appendChild(card);
             });
         } catch (e) {
@@ -171,34 +161,42 @@
         }
     }
 
-    function loadAnime(anime, sync = false) {
-        currentEpisodes = anime.player.list;
-        document.getElementById('currentAnimeName').innerText = anime.names.ru;
+    async function fetchAndLoadAnime(releaseId, sync = false) {
+        try {
+            const res = await fetch('/api/release/' + releaseId);
+            const anime = await res.json();
+            renderAnime(anime);
+            if (sync && currentRoom) {
+                socket.emit('video-action', { room: currentRoom, type: 'load-anime', releaseId: releaseId });
+            }
+        } catch (e) {
+            alert('Не удалось загрузить серии');
+        }
+    }
+
+    function renderAnime(anime) {
+        currentEpisodes = anime.episodes || [];
+        document.getElementById('currentAnimeName').innerText = anime.name.main;
         document.getElementById('currentAnimeDesc').innerText = anime.description || '';
         document.getElementById('qualityTabs').style.display = 'flex';
 
         const grid = document.getElementById('episodesGrid');
         grid.innerHTML = '';
-        const epKeys = Object.keys(currentEpisodes);
 
-        epKeys.forEach(epNum => {
+        currentEpisodes.forEach((ep, idx) => {
             const btn = document.createElement('button');
             btn.className = 'ep-btn';
-            btn.id = 'ep-btn-' + epNum;
-            btn.innerText = epNum + ' серия';
+            btn.id = 'ep-btn-' + idx;
+            btn.innerText = (ep.ordinal || (idx + 1)) + ' серия';
             btn.onclick = () => {
-                playEpisode(epNum);
-                emitAction('change-ep', epNum);
+                playEpisode(idx);
+                emitAction('change-ep', idx);
             };
             grid.appendChild(btn);
         });
 
-        if (epKeys.length > 0) {
-            playEpisode(epKeys[0]);
-        }
-
-        if (sync && currentRoom) {
-            socket.emit('video-action', { room: currentRoom, type: 'load-anime', anime: anime });
+        if (currentEpisodes.length > 0) {
+            playEpisode(0);
         }
     }
 
@@ -206,24 +204,22 @@
         currentQuality = q;
         document.querySelectorAll('.q-btn').forEach(b => b.classList.remove('active'));
         btnElement.classList.add('active');
-        if (currentEpNum) {
-            const savedTime = player.currentTime;
-            const wasPlaying = !player.paused;
-            playEpisode(currentEpNum, savedTime, wasPlaying);
-        }
+        const savedTime = player.currentTime;
+        const wasPlaying = !player.paused;
+        playEpisode(currentEpIndex, savedTime, wasPlaying);
     }
 
-    function playEpisode(epNum, startTime = 0, autoPlay = false) {
-        const ep = currentEpisodes[epNum];
+    function playEpisode(idx, startTime = 0, autoPlay = false) {
+        const ep = currentEpisodes[idx];
         if (!ep) return;
-        currentEpNum = epNum;
+        currentEpIndex = idx;
 
         document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
-        const activeBtn = document.getElementById('ep-btn-' + epNum);
+        const activeBtn = document.getElementById('ep-btn-' + idx);
         if (activeBtn) activeBtn.classList.add('active');
 
-        const path = ep.hls[currentQuality] || ep.hls.hd || ep.hls.sd;
-        const streamUrl = 'https://' + ep.hls.host + path;
+        const streamUrl = ep[currentQuality] || ep.hls_720 || ep.hls_480 || ep.hls_1080;
+        if (!streamUrl) return alert('Видеопоток для этой серии недоступен');
 
         if (Hls.isSupported()) {
             hls.loadSource(streamUrl);
@@ -251,7 +247,7 @@
     socket.on('video-action', (data) => {
         isRemoteAction = true;
         if (data.type === 'load-anime') {
-            loadAnime(data.anime, false);
+            fetchAndLoadAnime(data.releaseId, false);
         } else if (data.type === 'change-ep') {
             playEpisode(data.value);
         } else if (data.type === 'play') {
