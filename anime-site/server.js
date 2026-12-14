@@ -7,28 +7,49 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Прокси-поиск через актуальное API AniLiberty (обходит блокировки браузера)
-app.get('/api/search', async (req, res) => {
+const users = new Map();
+
+app.post('/api/register', (req, res) => {
+    const { username, password, avatar } = req.body;
+    if (!username || !password) return res.status(400).json({ error: 'Заполните все поля' });
+    if (users.has(username.toLowerCase())) return res.status(400).json({ error: 'Ник уже занят' });
+    const user = { username, password, avatar: avatar || '😎' };
+    users.set(username.toLowerCase(), user);
+    res.json({ username: user.username, avatar: user.avatar });
+});
+
+app.post('/api/login', (req, res) => {
+    const { username, password } = req.body;
+    const user = users.get((username || '').toLowerCase());
+    if (!user || user.password !== password) {
+        return res.status(401).json({ error: 'Неверный логин или пароль' });
+    }
+    res.json({ username: user.username, avatar: user.avatar });
+});
+
+app.get('/api/anime', async (req, res) => {
     try {
-        const q = encodeURIComponent(req.query.q || '');
-        const response = await fetch(`https://aniliberty.top{q}`);
+        const q = req.query.q ? `&search=${encodeURIComponent(req.query.q)}` : '&order=popularity';
+        const url = 'https://shikimori.one' + q;
+        const response = await fetch(url, { headers: { 'User-Agent': 'AnimeSiteApp/1.0' } });
         const data = await response.json();
         res.json(data);
     } catch (err) {
-        res.status(500).json({ error: 'Ошибка запроса к базе' });
+        res.status(500).json({ error: 'Ошибка загрузки каталога' });
     }
 });
 
-// Получение списка серий выбранного аниме
-app.get('/api/release/:id', async (req, res) => {
+app.get('/api/anime/:id', async (req, res) => {
     try {
-        const response = await fetch(`https://aniliberty.top{req.params.id}`);
+        const url = 'https://shikimori.one' + req.params.id;
+        const response = await fetch(url, { headers: { 'User-Agent': 'AnimeSiteApp/1.0' } });
         const data = await response.json();
         res.json(data);
     } catch (err) {
-        res.status(500).json({ error: 'Ошибка загрузки серий' });
+        res.status(500).json({ error: 'Ошибка загрузки тайтла' });
     }
 });
 
@@ -39,4 +60,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Сервер запущен на порту ${PORT}`));
+server.listen(PORT, () => console.log('Сервер запущен на порту ' + PORT));
