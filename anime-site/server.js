@@ -10,20 +10,20 @@ const io = new Server(server);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Каталог популярных аниме и поиск (Jikan / MyAnimeList API — работает стабильно без блокировок)
+// Каталог популярных аниме и поиск через Jikan API
 app.get('/api/anime', async (req, res) => {
     const query = (req.query.q || '').trim();
     try {
-        const url = query
-            ? 'https://jikan.moe' + encodeURIComponent(query)
-            : 'https://jikan.moe';
-        const r = await fetch(url);
+        const host = 'https://jikan.moe';
+        const endpoint = query
+            ? host + '/v4/anime?limit=20&q=' + encodeURIComponent(query)
+            : host + '/v4/top/anime?limit=20';
+        const r = await fetch(endpoint);
         const json = await r.json();
         const list = (json.data || []).map(a => ({
             id: a.mal_id,
             title: a.title_russian || a.title,
-            origTitle: a.title,
-            poster: a.images && a.images.jpg ? a.images.jpg.large_image_url : '',
+            poster: (a.images && a.images.jpg) ? a.images.jpg.large_image_url : '',
             score: a.score || '—',
             episodes: a.episodes || 12,
             year: a.year || ''
@@ -34,22 +34,24 @@ app.get('/api/anime', async (req, res) => {
     }
 });
 
-// Подробности аниме + автоматический поиск серий в базе AniLiberty
+// Подробности аниме + поиск серий на AniLiberty
 app.get('/api/anime/:id', async (req, res) => {
     try {
-        const r = await fetch('https://jikan.moe' + req.params.id);
+        const jikanUrl = 'https://jikan.moe' + req.params.id;
+        const r = await fetch(jikanUrl);
         const j = await r.json();
         const a = j.data;
         const titleRu = a.title_russian || a.title;
 
-        // Ищем это аниме на AniLiberty для получения реальных видеосерий
         let episodesList = [];
         try {
-            const searchQ = encodeURIComponent(titleRu);
-            const rLib = await fetch('https://aniliberty.top' + searchQ);
+            const libHost = 'https://aniliberty.top';
+            const searchUrl = libHost + '/api/v1/app/search/releases?query=' + encodeURIComponent(titleRu);
+            const rLib = await fetch(searchUrl);
             const libData = await rLib.json();
             if (Array.isArray(libData) && libData.length > 0) {
-                const relRes = await fetch('https://aniliberty.top' + libData[0].id);
+                const relUrl = libHost + '/api/v1/anime/releases/' + libData[0].id;
+                const relRes = await fetch(relUrl);
                 const relData = await relRes.json();
                 episodesList = relData.episodes || [];
             }
@@ -57,7 +59,7 @@ app.get('/api/anime/:id', async (req, res) => {
 
         res.json({
             title: titleRu,
-            poster: a.images && a.images.jpg ? a.images.jpg.large_image_url : '',
+            poster: (a.images && a.images.jpg) ? a.images.jpg.large_image_url : '',
             score: a.score || '—',
             episodesCount: a.episodes || 12,
             description: a.synopsis || 'Описание отсутствует.',
