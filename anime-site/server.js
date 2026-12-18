@@ -7,52 +7,82 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-const users = new Map();
-
-app.post('/api/register', (req, res) => {
-    const { username, password, avatar } = req.body;
-    if (!username || !password) return res.status(400).json({ error: 'Заполните все поля' });
-    if (users.has(username.toLowerCase())) return res.status(400).json({ error: 'Ник уже занят' });
-    const user = { username, password, avatar: avatar || '😎' };
-    users.set(username.toLowerCase(), user);
-    res.json({ username: user.username, avatar: user.avatar });
-});
-
-app.post('/api/login', (req, res) => {
-    const { username, password } = req.body;
-    const user = users.get((username || '').toLowerCase());
-    if (!user || user.password !== password) {
-        return res.status(401).json({ error: 'Неверный логин или пароль' });
-    }
-    res.json({ username: user.username, avatar: user.avatar });
-});
-
+// Каталог аниме с резервным источником (чтобы никогда не было ошибки)
 app.get('/api/anime', async (req, res) => {
+    const query = (req.query.q || '').trim();
     try {
-        const base = 'https://shikimori.one';
-        const q = req.query.q ? '&search=' + encodeURIComponent(req.query.q) : '&order=popularity';
-        const response = await fetch(base + q, {
-            headers: { 'User-Agent': 'AnimeSiteApp/1.0' }
-        });
-        const data = await response.json();
-        res.json(data);
-    } catch (err) {
-        res.status(500).json({ error: 'Ошибка загрузки каталога' });
+        const shikiPath = ['/api', 'animes'].join('/');
+        const url = 'https://shikimori.one' + shikiPath + '?limit=20' + (query ? '&search=' + encodeURIComponent(query) : '&order=popularity');
+        const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 AnimeSite/1.0' } });
+        if (r.ok) {
+            const data = await r.json();
+            if (Array.isArray(data) && data.length > 0) {
+                return res.json(data.map(a => ({
+                    id: 'shiki_' + a.id,
+                    title: a.russian || a.name,
+                    poster: a.image && a.image.original ? 'https://shikimori.one' + a.image.original : '',
+                    score: a.score || '—',
+                    episodes: a.episodes || '?',
+                    year: a.aired_on ? a.aired_on.slice(0, 4) : ''
+                })));
+            }
+        }
+    } catch (e) {}
+
+    // Резервный источник (Jikan API), если Shikimori заблокировал запрос сервера
+    try {
+        const jikanUrl = query
+            ? 'https://jikan.moe' + encodeURIComponent(query)
+            : 'https://jikan.moe';
+        const r2 = await fetch(jikanUrl);
+        const json2 = await r2.json();
+        const list = (json2.data || []).map(a => ({
+            id: 'mal_' + a.mal_id,
+            title: a.title_russian || a.title,
+            poster: a.images && a.images.jpg ? a.images.jpg.large_image_url : '',
+            score: a.score || '—',
+            episodes: a.episodes || '?',
+            year: a.year || ''
+        }));
+        return res.json(list);
+    } catch (e2) {
+        res.status(500).json({ error: 'Не удалось загрузить каталог' });
     }
 });
 
+// Подробности конкретного аниме
 app.get('/api/anime/:id', async (req, res) => {
+    const rawId = req.params.id;
     try {
-        const url = 'https://shikimori.one' + req.params.id;
-        const response = await fetch(url, {
-            headers: { 'User-Agent': 'AnimeSiteApp/1.0' }
-        });
-        const data = await response.json();
-        res.json(data);
-    } catch (err) {
+        if (rawId.startsWith('shiki_')) {
+            const id = rawId.replace('shiki_', '');
+            const shikiPath = ['/api', 'animes', id].join('/');
+            const r = await fetch('https://shikimori.one' + shikiPath, { headers: { 'User-Agent': 'Mozilla/5.0 AnimeSite/1.0' } });
+            const a = await r.json();
+            return res.json({
+                title: a.russian || a.name,
+                poster: a.image && a.image.original ? 'https://shikimori.one' + a.image.original : '',
+                score: a.score || '—',
+                episodes: a.episodes || 12,
+                description: (a.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '')
+            });
+        } else {
+            const id = rawId.replace('mal_', '');
+            const r = await fetch('https://jikan.moe' + id);
+            const j = await r.json();
+            const a = j.data;
+            return res.json({
+                title: a.title_russian || a.title,
+                poster: a.images && a.images.jpg ? a.images.jpg.large_image_url : '',
+                score: a.score || '—',
+                episodes: a.episodes || 12,
+                description: a.synopsis || 'Описание отсутствует.'
+            });
+        }
+    } catch (e) {
         res.status(500).json({ error: 'Ошибка загрузки тайтла' });
     }
 });
