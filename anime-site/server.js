@@ -32,9 +32,11 @@ app.post('/api/login', (req, res) => {
 
 app.get('/api/anime', async (req, res) => {
     try {
-        const q = req.query.q ? `&search=${encodeURIComponent(req.query.q)}` : '&order=popularity';
-        const url = 'https://shikimori.one' + q;
-        const response = await fetch(url, { headers: { 'User-Agent': 'AnimeSiteApp/1.0' } });
+        const base = 'https://shikimori.one';
+        const q = req.query.q ? '&search=' + encodeURIComponent(req.query.q) : '&order=popularity';
+        const response = await fetch(base + q, {
+            headers: { 'User-Agent': 'AnimeSiteApp/1.0' }
+        });
         const data = await response.json();
         res.json(data);
     } catch (err) {
@@ -45,7 +47,9 @@ app.get('/api/anime', async (req, res) => {
 app.get('/api/anime/:id', async (req, res) => {
     try {
         const url = 'https://shikimori.one' + req.params.id;
-        const response = await fetch(url, { headers: { 'User-Agent': 'AnimeSiteApp/1.0' } });
+        const response = await fetch(url, {
+            headers: { 'User-Agent': 'AnimeSiteApp/1.0' }
+        });
         const data = await response.json();
         res.json(data);
     } catch (err) {
