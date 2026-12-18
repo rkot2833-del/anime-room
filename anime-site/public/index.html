@@ -1,122 +1,73 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ANIME-SITE</title>
-    <script src="https://jsdelivr.net"></script>
-    <style>
-        :root {
-            --bg: #0d0f12;
-            --card: #16191f;
-            --card-hover: #1f242d;
-            --input-bg: #1e222a;
-            --accent: #0284c7;
-            --accent-hover: #0369a1;
-            --text: #f1f5f9;
-            --muted: #94a3b8;
-            --border: rgba(255, 255, 255, 0.08);
-        }
-
-        body.light-theme {
-            --bg: #f1f5f9;
-            --card: #ffffff;
-            --card-hover: #f8fafc;
-            --input-bg: #e2e8f0;
-            --accent: #0284c7;
-            --accent-hover: #0369a1;
-            --text: #0f172a;
-            --muted: #64748b;
-            --border: rgba(15, 23, 42, 0.12);
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; transition: background 0.2s, color 0.2s; }
-
-        header {
-            position: sticky; top: 0; z-index: 50; height: 66px;
-            background: var(--card); border-bottom: 1px solid var(--border);
-            padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        }
-        .logo {
-            font-size: 19px; font-weight: 800; letter-spacing: 0.5px; color: var(--text);
-            cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap;
-            padding: 6px 10px; border-radius: 8px; transition: 0.2s;
-        }
-        .logo:hover { background: var(--input-bg); }
-        .logo span { color: var(--accent); }
-
-        .search-bar { display: flex; flex: 1; max-width: 500px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
-        .search-bar input { flex: 1; background: transparent; border: none; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; }
-        .search-bar button { background: var(--accent); color: #fff; border: none; padding: 0 18px; font-weight: 600; cursor: pointer; }
-        .search-bar button:hover { background: var(--accent-hover); }
-
-        .nav-actions { display: flex; align-items: center; gap: 10px; }
-        .btn { background: var(--accent); color: #fff; border: none; padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; white-space: nowrap; }
-        .btn:hover { background: var(--accent-hover); }
-        .btn-outline { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); }
-        .btn-outline:hover { opacity: 0.85; }
-        .theme-btn { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); width: 36px; height: 36px; border-radius: 9px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
-
-        .user-badge { display: flex; align-items: center; gap: 6px; background: var(--input-bg); padding: 7px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; }
-
-        .container { max-width: 1320px; width: 100%; margin: 0 auto; padding: 20px; flex: 1; }
-        .section-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; }
-
-        .anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 16px; }
-        .card { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; }
-        .card:hover { transform: translateY(-4px); border-color: var(--accent); }
-        .card-poster { position: relative; aspect-ratio: 2/3; background: var(--input-bg); }
-        .card-poster img { width: 100%; height: 100%; object-fit: cover; }
-        .score-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.8); color: #fbbf24; font-weight: 700; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
-        .card-body { padding: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-        .card-title { font-size: 14px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .card-sub { font-size: 12px; color: var(--muted); }
-        .watch-view { display: none; gap: 20px; }
-        .watch-main { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-        .top-watch-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-        
-        .room-panel { background: var(--card); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-        .control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        .control-group input, .control-group select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; }
-
-        .player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); position: relative; }
-        video { width: 100%; height: 100%; }
-
-        .anime-details { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid var(--border); display: flex; gap: 18px; }
-        .anime-details img { width: 130px; height: 185px; object-fit: cover; border-radius: 8px; }
-        .details-text h1 { font-size: 20px; margin-bottom: 6px; }
-        .details-text p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
-
-        .chat-box { width: 330px; background: var(--card); border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; height: 560px; }
-        .chat-header { padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
-        .chat-messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-        .chat-msg { background: var(--input-bg); padding: 8px 12px; border-radius: 8px; font-size: 13px; }
-        .chat-msg span { color: var(--accent); font-weight: 600; font-size: 11px; display: block; margin-bottom: 2px; }
-        .chat-input { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
-        .chat-input input { flex: 1; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; outline: none; }
-
-        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
-        .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
-        .modal input { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px; outline: none; width: 100%; }
-        .tabs { display: flex; gap: 6px; background: var(--input-bg); padding: 4px; border-radius: 8px; }
-        .tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px; color: var(--muted); }
-        .tab.active { background: var(--accent); color: #fff; }
-        .avatar-picker { display: flex; justify-content: center; gap: 8px; font-size: 22px; }
-        .avatar-opt { cursor: pointer; padding: 5px; border-radius: 8px; border: 1px solid transparent; }
-        .avatar-opt.selected { border-color: var(--accent); background: var(--input-bg); }
-
-        @media (max-width: 900px) {
-            header { flex-wrap: wrap; height: auto; padding: 10px 14px; }
-            .search-bar { order: 3; max-width: 100%; width: 100%; }
-            .watch-view { flex-direction: column; }
-            .chat-box { width: 100%; height: 340px; }
-            .anime-details { flex-direction: column; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANIME-SITE</title>
+<style>
+:root { --bg: #0d0f12; --card: #16191f; --card-hover: #1f242d; --input-bg: #1e222a; --accent: #0284c7; --accent-hover: #0369a1; --text: #f1f5f9; --muted: #94a3b8; --border: rgba(255, 255, 255, 0.08); }
+body.light-theme { --bg: #f1f5f9; --card: #ffffff; --card-hover: #f8fafc; --input-bg: #e2e8f0; --accent: #0284c7; --accent-hover: #0369a1; --text: #0f172a; --muted: #64748b; --border: rgba(15, 23, 42, 0.12); }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; transition: background 0.2s, color 0.2s; }
+header { position: sticky; top: 0; z-index: 50; height: 66px; background: var(--card); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { font-size: 19px; font-weight: 800; letter-spacing: 0.5px; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 10px; border-radius: 8px; }
+.logo:hover { background: var(--input-bg); }
+.logo span { color: var(--accent); }
+.search-bar { display: flex; flex: 1; max-width: 500px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+.search-bar input { flex: 1; background: transparent; border: none; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; }
+.search-bar button { background: var(--accent); color: #fff; border: none; padding: 0 18px; font-weight: 600; cursor: pointer; }
+.search-bar button:hover { background: var(--accent-hover); }
+.nav-actions { display: flex; align-items: center; gap: 10px; }
+.btn { background: var(--accent); color: #fff; border: none; padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--accent-hover); }
+.btn-outline { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); }
+.theme-btn { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); width: 36px; height: 36px; border-radius: 9px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.user-badge { display: flex; align-items: center; gap: 8px; background: var(--input-bg); padding: 5px 12px 5px 6px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); }
+.user-badge:hover { border-color: var(--accent); }
+.avatar-img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #334155; }
+.container { max-width: 1320px; width: 100%; margin: 0 auto; padding: 20px; flex: 1; }
+.section-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; }
+.anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 16px; }
+.card { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; }
+.card:hover { transform: translateY(-4px); border-color: var(--accent); }
+.card-poster { position: relative; aspect-ratio: 2/3; background: var(--input-bg); }
+.card-poster img { width: 100%; height: 100%; object-fit: cover; }
+.score-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.8); color: #fbbf24; font-weight: 700; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
+.card-body { padding: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.card-title { font-size: 14px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-sub { font-size: 12px; color: var(--muted); }
+.watch-view { display: none; gap: 20px; }
+.watch-main { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.top-watch-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.room-panel { background: var(--card); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.control-group input, .control-group select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; }
+.player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); position: relative; }
+video { width: 100%; height: 100%; }
+.anime-details { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid var(--border); display: flex; gap: 18px; }
+.anime-details img { width: 130px; height: 185px; object-fit: cover; border-radius: 8px; }
+.details-text h1 { font-size: 20px; margin-bottom: 6px; }
+.details-text p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+.chat-box { width: 330px; background: var(--card); border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; height: 560px; }
+.chat-header { padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
+.chat-messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.chat-msg { background: var(--input-bg); padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+.chat-msg img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-top: 2px; }
+.chat-msg-body span { color: var(--accent); font-weight: 600; font-size: 11px; display: block; margin-bottom: 2px; }
+.chat-input { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.chat-input input { flex: 1; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; outline: none; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+.modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 380px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.modal input[type="text"], .modal input[type="email"], .modal input[type="password"] { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px; outline: none; width: 100%; }
+.tabs { display: flex; gap: 6px; background: var(--input-bg); padding: 4px; border-radius: 8px; }
+.tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px; color: var(--muted); }
+.tab.active { background: var(--accent); color: #fff; }
+.profile-preview { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.profile-preview img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); }
+@media (max-width: 900px) { header { flex-wrap: wrap; height: auto; padding: 10px 14px; } .search-bar { order: 3; max-width: 100%; width: 100%; } .watch-view { flex-direction: column; } .chat-box { width: 100%; height: 340px; } .anime-details { flex-direction: column; } }
+</style>
 </head>
 <body>
-
 <header>
     <div class="logo" onclick="showCatalog()" title="На главный экран">▶ ANIME<span>-SITE</span></div>
     <div class="search-bar">
@@ -125,9 +76,7 @@
     </div>
     <div class="nav-actions">
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Сменить тему">☀️</button>
-        <div id="authArea" style="display:flex; gap:8px; align-items:center;">
-            <button class="btn" onclick="openAuthModal()">Войти</button>
-        </div>
+        <div id="authArea" style="display:flex; gap:8px; align-items:center;"><button class="btn" onclick="openAuthModal()">Войти</button></div>
     </div>
 </header>
 
@@ -143,7 +92,6 @@
                 <button class="btn btn-outline" onclick="showCatalog()">← На главный экран (ANIME-SITE)</button>
                 <button class="btn btn-outline" onclick="togglePiP()">📱 Мини-окно (для Telegram)</button>
             </div>
-
             <div class="room-panel">
                 <div class="control-group">
                     <button class="btn" onclick="createRoom()">+ Создать комнату</button>
@@ -151,7 +99,7 @@
                     <button class="btn btn-outline" onclick="joinRoom()">Войти</button>
                 </div>
                 <div class="control-group">
-                    <select id="playerSelect" onchange="updateSelectors()">
+                    <select id="playerSelect">
                         <option value="kodik">Плеер: Kodik (Все озвучки)</option>
                         <option value="anilibria">Плеер: AniLibria</option>
                     </select>
@@ -164,18 +112,14 @@
                     <select id="epSelect"></select>
                 </div>
             </div>
-
-            <div class="player-box">
-                <video id="player" controls playsinline></video>
-            </div>
-
+            <div class="player-box"><video id="player" controls playsinline></video></div>
             <div class="anime-details" id="animeDetails"></div>
         </div>
 
         <div class="chat-box">
             <div class="chat-header">Чат комнаты</div>
             <div class="chat-messages" id="chatMessages">
-                <div class="chat-msg"><span>Система</span>Нажмите «Создать комнату» и отправьте код другу для совместного просмотра</div>
+                <div class="chat-msg"><div class="chat-msg-body"><span>Система</span>Нажмите «Создать комнату» и отправьте код другу</div></div>
             </div>
             <div class="chat-input">
                 <input type="text" id="msgInput" placeholder="Сообщение..." onkeypress="if(event.key==='Enter') sendMsg()">
@@ -192,212 +136,188 @@
             <div class="tab" id="tabReg" onclick="switchAuthTab('reg')">Регистрация</div>
         </div>
         <h3 id="modalTitle" style="text-align:center;">Вход в аккаунт</h3>
-        <input type="text" id="authUser" placeholder="Ваш никнейм">
+        <input type="text" id="authUser" placeholder="Никнейм (или Почта при входе)">
+        <input type="email" id="authEmail" placeholder="Электронная почта (Email)" style="display:none;">
         <input type="password" id="authPass" placeholder="Пароль">
-        <div id="avatarSection" style="display:none;">
-            <div style="font-size:12px; color:var(--muted); text-align:center; margin-bottom:6px;">Выберите аватар:</div>
-            <div class="avatar-picker">
-                <span class="avatar-opt selected" onclick="selectAvatar(this)">😎</span>
-                <span class="avatar-opt" onclick="selectAvatar(this)">🦊</span>
-                <span class="avatar-opt" onclick="selectAvatar(this)">🐱</span>
-                <span class="avatar-opt" onclick="selectAvatar(this)">🐲</span>
-                <span class="avatar-opt" onclick="selectAvatar(this)">👾</span>
-            </div>
-        </div>
         <button class="btn" onclick="submitAuth()">Продолжить</button>
         <button class="btn btn-outline" onclick="closeAuthModal()">Отмена</button>
     </div>
 </div>
+
+<div class="modal-overlay" id="profileModal">
+    <div class="modal">
+        <h3 style="text-align:center;">Мой профиль</h3>
+        <div class="profile-preview">
+            <img id="profileAvatarImg" src="" alt="Аватар">
+            <div style="font-weight:700; font-size:16px;" id="profileNameText"></div>
+            <div style="font-size:12px; color:var(--muted);" id="profileEmailText"></div>
+        </div>
+        <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" onchange="uploadAvatar(event)">
+        <button class="btn" onclick="document.getElementById('avatarFileInput').click()">📷 Загрузить свою аватарку</button>
+        <button class="btn btn-outline" style="color:#ef4444;" onclick="logout()">Выйти из аккаунта</button>
+        <button class="btn btn-outline" onclick="closeProfileModal()">Закрыть</button>
+    </div>
+</div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-    const socket = io();
-    const player = document.getElementById('player');
-    let currentUser = JSON.parse(localStorage.getItem('animeUser')) || null;
-    let authMode = 'login';
-    let selectedAvatar = '😎';
-    let currentRoom = '';
-    let isRemote = false;
+const socket = io();
+const player = document.getElementById('player');
+const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23334155'/><circle cx='50' cy='38' r='18' fill='%2394a3b8'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%2394a3b8'/></svg>";
+let currentUser = JSON.parse(localStorage.getItem('animeUser')) || null;
+let authMode = 'login', currentRoom = '', isRemote = false;
 
-    // Переключение светлой и темной темы
-    function toggleTheme() {
-        document.body.classList.toggle('light-theme');
-        const isLight = document.body.classList.contains('light-theme');
-        document.getElementById('themeBtn').innerText = isLight ? '🌙' : '☀️';
-        localStorage.setItem('theme', isLight ? 'light' : 'dark');
-    }
-    if (localStorage.getItem('theme') === 'light') toggleTheme();
+function toggleTheme() {
+    document.body.classList.toggle('light-theme');
+    const isLight = document.body.classList.contains('light-theme');
+    document.getElementById('themeBtn').innerText = isLight ? '🌙' : '☀️';
+    localStorage.setItem('theme', isLight ? 'light' : 'dark');
+}
+if (localStorage.getItem('theme') === 'light') toggleTheme();
 
-    // Мини-окно (Картинка в картинке) для телефона
-    async function togglePiP() {
-        try {
-            if (document.pictureInPictureElement) {
-                await document.exitPictureInPicture();
-            } else if (document.pictureInPictureEnabled && player.readyState >= 1) {
-                await player.requestPictureInPicture();
-            } else {
-                alert('Сначала запустите видео, чтобы включить мини-окно поверх экрана');
-            }
-        } catch (err) {
-            alert('Ваш браузер не поддерживает мини-окно для этого потока');
-        }
-    }
+async function togglePiP() {
+    try {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else if (document.pictureInPictureEnabled && player.readyState >= 1) await player.requestPictureInPicture();
+        else alert('Сначала запустите видео, чтобы включить мини-окно');
+    } catch (e) { alert('Браузер не поддерживает мини-окно для этого видео'); }
+}
 
-    // Авторизация
-    function updateAuthUI() {
-        const area = document.getElementById('authArea');
-        if (currentUser) {
-            area.innerHTML = '<div class="user-badge">' + currentUser.avatar + ' ' + currentUser.username + '</div><button class="btn btn-outline" onclick="logout()">Выйти</button>';
-        } else {
-            area.innerHTML = '<button class="btn" onclick="openAuthModal()">Войти</button>';
-        }
-    }
-    updateAuthUI();
+function updateAuthUI() {
+    const area = document.getElementById('authArea');
+    if (currentUser) {
+        const ava = currentUser.avatar || DEFAULT_AVATAR;
+        area.innerHTML = '<div class="user-badge" onclick="openProfileModal()"><img class="avatar-img" src="' + ava + '">' + currentUser.username + '</div>';
+    } else area.innerHTML = '<button class="btn" onclick="openAuthModal()">Войти</button>';
+}
+updateAuthUI();
 
-    function openAuthModal() { document.getElementById('authModal').style.display = 'flex'; }
-    function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
+function openAuthModal() { document.getElementById('authModal').style.display = 'flex'; }
+function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
+function openProfileModal() {
+    if (!currentUser) return;
+    document.getElementById('profileAvatarImg').src = currentUser.avatar || DEFAULT_AVATAR;
+    document.getElementById('profileNameText').innerText = currentUser.username;
+    document.getElementById('profileEmailText').innerText = 'Почта: ' + (currentUser.email || 'не указана');
+    document.getElementById('profileModal').style.display = 'flex';
+}
+function closeProfileModal() { document.getElementById('profileModal').style.display = 'none'; }
 
-    function switchAuthTab(mode) {
-        authMode = mode;
-        document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
-        document.getElementById('tabReg').classList.toggle('active', mode === 'reg');
-        document.getElementById('modalTitle').innerText = mode === 'login' ? 'Вход в аккаунт' : 'Создать аккаунт';
-        document.getElementById('avatarSection').style.display = mode === 'reg' ? 'block' : 'none';
-    }
+function switchAuthTab(mode) {
+    authMode = mode;
+    document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+    document.getElementById('tabReg').classList.toggle('active', mode === 'reg');
+    document.getElementById('modalTitle').innerText = mode === 'login' ? 'Вход в аккаунт' : 'Регистрация';
+    document.getElementById('authUser').placeholder = mode === 'login' ? 'Никнейм или Почта' : 'Придумайте никнейм';
+    document.getElementById('authEmail').style.display = mode === 'reg' ? 'block' : 'none';
+}
 
-    function selectAvatar(el) {
-        document.querySelectorAll('.avatar-opt').forEach(e => e.classList.remove('selected'));
-        el.classList.add('selected');
-        selectedAvatar = el.innerText;
-    }
-
-    async function submitAuth() {
-        const username = document.getElementById('authUser').value.trim();
-        const password = document.getElementById('authPass').value.trim();
-        if (!username || !password) return alert('Введите ник и пароль');
-
-        const url = authMode === 'login' ? '/api/login' : '/api/register';
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password, avatar: selectedAvatar })
-        });
-        const data = await res.json();
-        if (!res.ok) return alert(data.error || 'Ошибка');
-
-        currentUser = data;
-        localStorage.setItem('animeUser', JSON.stringify(currentUser));
-        updateAuthUI();
-        closeAuthModal();
-    }
-
-    function logout() {
-        currentUser = null;
-        localStorage.removeItem('animeUser');
-        updateAuthUI();
-    }
-
-    // Загрузка витрины аниме
-    async function loadCatalog(query = '') {
-        showCatalog();
-        const grid = document.getElementById('animeGrid');
-        document.getElementById('catalogTitle').innerText = query ? 'Поиск: ' + query : 'Популярные аниме';
-        grid.innerHTML = 'Загрузка...';
-
-        try {
-            const res = await fetch('/api/anime?q=' + encodeURIComponent(query));
-            const list = await res.json();
-            grid.innerHTML = '';
-
-            list.forEach(anime => {
-                const card = document.createElement('div');
-                card.className = 'card';
-                const imgUrl = (anime.image && anime.image.original) ? 'https://shikimori.one' + anime.image.original : '';
-                const year = anime.aired_on ? anime.aired_on.slice(0, 4) : '';
-                card.innerHTML = '<div class="card-poster"><div class="score-badge">★ ' + (anime.score || '—') + '</div><img src="' + imgUrl + '" alt=""></div><div class="card-body"><div class="card-title">' + (anime.russian || anime.name) + '</div><div class="card-sub">Серий: ' + (anime.episodes || '?') + ' • ' + year + '</div></div>';
-                card.onclick = () => openAnime(anime.id);
-                grid.appendChild(card);
-            });
-        } catch (e) {
-            grid.innerHTML = 'Ошибка загрузки каталога';
-        }
-    }
-
-    async function openAnime(id) {
-        document.getElementById('catalogView').style.display = 'none';
-        document.getElementById('watchView').style.display = 'flex';
-        const detailsBox = document.getElementById('animeDetails');
-        detailsBox.innerHTML = 'Загрузка...';
-
-        const res = await fetch('/api/anime/' + id);
-        const anime = await res.json();
-        const imgUrl = (anime.image && anime.image.original) ? 'https://shikimori.one' + anime.image.original : '';
-        const desc = (anime.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '');
-
-        const epSelect = document.getElementById('epSelect');
-        epSelect.innerHTML = '';
-        const totalEps = anime.episodes || 12;
-        for (let i = 1; i <= totalEps; i++) {
-            const opt = document.createElement('option');
-            opt.value = i;
-            opt.innerText = 'Серия ' + i;
-            epSelect.appendChild(opt);
-        }
-
-        detailsBox.innerHTML = '<img src="' + imgUrl + '" alt=""><div class="details-text"><h1>' + (anime.russian || anime.name) + '</h1><div style="color:var(--accent); font-size:13px; font-weight:600;">Рейтинг: ★ ' + anime.score + ' • Серий: ' + (anime.episodes || '?') + '</div><p>' + desc + '</p></div>';
-    }
-
-    function showCatalog() {
-        document.getElementById('watchView').style.display = 'none';
-        document.getElementById('catalogView').style.display = 'block';
-    }
-
-    // Комнаты
-    function createRoom() {
-        const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
-        document.getElementById('roomInput').value = randomCode;
-        joinRoom();
-    }
-
-    function joinRoom() {
-        currentRoom = document.getElementById('roomInput').value.trim();
-        if (!currentRoom) return alert('Введите или создайте код комнаты');
-        socket.emit('join-room', currentRoom);
-        addChatMsg('Система', 'Комната #' + currentRoom + ' активна. Отправьте этот код другу!');
-    }
-
-    player.onplay = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'play', time: player.currentTime }); };
-    player.onpause = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'pause', time: player.currentTime }); };
-    player.onseeked = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'seek', time: player.currentTime }); };
-
-    socket.on('video-action', (data) => {
-        isRemote = true;
-        player.currentTime = data.time;
-        if (data.type === 'play') player.play();
-        if (data.type === 'pause') player.pause();
-        setTimeout(() => { isRemote = false; }, 400);
+async function submitAuth() {
+    const u = document.getElementById('authUser').value.trim(), em = document.getElementById('authEmail').value.trim(), p = document.getElementById('authPass').value.trim();
+    if (!u || !p || (authMode === 'reg' && !em)) return alert('Заполните все обязательные поля!');
+    const res = await fetch(authMode === 'login' ? '/api/login' : '/api/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(authMode === 'login' ? { login: u, password: p } : { username: u, email: em, password: p })
     });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Ошибка');
+    currentUser = data; localStorage.setItem('animeUser', JSON.stringify(currentUser));
+    updateAuthUI(); closeAuthModal();
+}
 
-    function sendMsg() {
-        const input = document.getElementById('msgInput');
-        if (!input.value.trim() || !currentRoom) return;
-        const sender = currentUser ? (currentUser.avatar + ' ' + currentUser.username) : 'Гость';
-        socket.emit('chat-message', { room: currentRoom, sender: sender, text: input.value });
-        addChatMsg(sender, input.value);
-        input.value = '';
+function uploadAvatar(event) {
+    const file = event.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+            const c = document.createElement('canvas'); c.width = 150; c.height = 150;
+            c.getContext('2d').drawImage(img, 0, 0, 150, 150);
+            const b64 = c.toDataURL('image/jpeg', 0.8);
+            currentUser.avatar = b64; localStorage.setItem('animeUser', JSON.stringify(currentUser));
+            document.getElementById('profileAvatarImg').src = b64; updateAuthUI();
+            await fetch('/api/avatar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: currentUser.username, avatar: b64 }) });
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function logout() { currentUser = null; localStorage.removeItem('animeUser'); closeProfileModal(); updateAuthUI(); }
+
+async function loadCatalog(query = '') {
+    showCatalog();
+    const grid = document.getElementById('animeGrid');
+    document.getElementById('catalogTitle').innerText = query ? 'Поиск: ' + query : 'Популярные аниме';
+    grid.innerHTML = 'Загрузка...';
+    try {
+        const res = await fetch('/api/anime?q=' + encodeURIComponent(query));
+        const list = await res.json(); grid.innerHTML = '';
+        if (!Array.isArray(list)) { grid.innerHTML = 'Ошибка загрузки каталога'; return; }
+        list.forEach(anime => {
+            const card = document.createElement('div'); card.className = 'card';
+            const imgUrl = (anime.image && anime.image.original) ? 'https://shikimori.one' + anime.image.original : '';
+            const year = anime.aired_on ? anime.aired_on.slice(0, 4) : '';
+            card.innerHTML = '<div class="card-poster"><div class="score-badge">★ ' + (anime.score || '—') + '</div><img src="' + imgUrl + '"></div><div class="card-body"><div class="card-title">' + (anime.russian || anime.name) + '</div><div class="card-sub">Серий: ' + (anime.episodes || '?') + ' • ' + year + '</div></div>';
+            card.onclick = () => openAnime(anime.id); grid.appendChild(card);
+        });
+    } catch (e) { grid.innerHTML = 'Ошибка загрузки каталога'; }
+}
+
+async function openAnime(id) {
+    document.getElementById('catalogView').style.display = 'none';
+    document.getElementById('watchView').style.display = 'flex';
+    const detailsBox = document.getElementById('animeDetails'); detailsBox.innerHTML = 'Загрузка...';
+    const res = await fetch('/api/anime/' + id); const anime = await res.json();
+    const imgUrl = (anime.image && anime.image.original) ? 'https://shikimori.one' + anime.image.original : '';
+    const desc = (anime.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '');
+    const epSelect = document.getElementById('epSelect'); epSelect.innerHTML = '';
+    for (let i = 1; i <= (anime.episodes || 12); i++) {
+        const opt = document.createElement('option'); opt.value = i; opt.innerText = 'Серия ' + i; epSelect.appendChild(opt);
     }
+    detailsBox.innerHTML = '<img src="' + imgUrl + '"><div class="details-text"><h1>' + (anime.russian || anime.name) + '</h1><div style="color:var(--accent); font-size:13px; font-weight:600;">Рейтинг: ★ ' + anime.score + ' • Серий: ' + (anime.episodes || '?') + '</div><p>' + desc + '</p></div>';
+}
 
-    socket.on('chat-message', (data) => addChatMsg(data.sender, data.text));
+function showCatalog() { document.getElementById('watchView').style.display = 'none'; document.getElementById('catalogView').style.display = 'block'; }
+function createRoom() { document.getElementById('roomInput').value = Math.floor(1000 + Math.random() * 9000).toString(); joinRoom(); }
+function joinRoom() {
+    currentRoom = document.getElementById('roomInput').value.trim();
+    if (!currentRoom) return alert('Введите или создайте код комнаты');
+    socket.emit('join-room', currentRoom);
+    addChatMsg('Система', DEFAULT_AVATAR, 'Комната #' + currentRoom + ' активна. Отправьте код другу!');
+}
 
-    function addChatMsg(sender, text) {
-        const box = document.getElementById('chatMessages');
-        const div = document.createElement('div');
-        div.className = 'chat-msg';
-        div.innerHTML = '<span>' + sender + '</span>' + text;
-        box.appendChild(div);
-        box.scrollTop = box.scrollHeight;
-    }
+player.onplay = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'play', time: player.currentTime }); };
+player.onpause = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'pause', time: player.currentTime }); };
+player.onseeked = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'seek', time: player.currentTime }); };
 
-    loadCatalog();
+socket.on('video-action', (data) => {
+    isRemote = true; player.currentTime = data.time;
+    if (data.type === 'play') player.play();
+    if (data.type === 'pause') player.pause();
+    setTimeout(() => { isRemote = false; }, 400);
+});
+
+function sendMsg() {
+    const input = document.getElementById('msgInput');
+    if (!input.value.trim() || !currentRoom) return;
+    const sender = currentUser ? currentUser.username : 'Гость';
+    const avatar = currentUser ? (currentUser.avatar || DEFAULT_AVATAR) : DEFAULT_AVATAR;
+    socket.emit('chat-message', { room: currentRoom, sender, avatar, text: input.value });
+    addChatMsg(sender, avatar, input.value); input.value = '';
+}
+socket.on('chat-message', (data) => addChatMsg(data.sender, data.avatar, data.text));
+
+function addChatMsg(sender, avatar, text) {
+    const box = document.getElementById('chatMessages');
+    const div = document.createElement('div'); div.className = 'chat-msg';
+    const img = document.createElement('img'); img.src = avatar || DEFAULT_AVATAR;
+    const body = document.createElement('div'); body.className = 'chat-msg-body';
+    const span = document.createElement('span'); span.innerText = sender;
+    body.appendChild(span); body.appendChild(document.createTextNode(text));
+    div.appendChild(img); div.appendChild(body);
+    box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
+loadCatalog();
 </script>
 </body>
 </html>
