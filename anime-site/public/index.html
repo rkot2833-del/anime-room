@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ANIME-SITE</title>
+<script src="https://jsdelivr.net"></script>
 <style>
 :root { --bg: #0d0f12; --card: #16191f; --input-bg: #1e222a; --accent: #0284c7; --accent-hover: #0369a1; --text: #f1f5f9; --muted: #94a3b8; --border: rgba(255,255,255,0.08); }
 body.light-theme { --bg: #f1f5f9; --card: #ffffff; --input-bg: #e2e8f0; --text: #0f172a; --muted: #64748b; --border: rgba(15,23,42,0.12); }
@@ -26,12 +27,12 @@ header { position: sticky; top: 0; z-index: 50; height: 64px; background: var(--
 .card { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; }
 .card:hover { border-color: var(--accent); }
 .card-poster { position: relative; aspect-ratio: 2/3; background: var(--input-bg); }
-.card-poster img { width: 100%; height: 100%; object-fit: cover; }
-.score-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.8); color: #fbbf24; font-weight: 700; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
+.card-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.score-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.85); color: #fbbf24; font-weight: 700; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
 .card-body { padding: 10px; }
-.card-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-sub { font-size: 12px; color: var(--muted); }
-.profile-page { display: none; flex-direction: column; gap: 20px; max-width: 960px; margin: 0 auto; }
+    .profile-page { display: none; flex-direction: column; gap: 20px; max-width: 960px; margin: 0 auto; }
 .profile-banner { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
 .profile-ava-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .profile-big-ava { width: 130px; height: 130px; border-radius: 16px; object-fit: cover; border: 2px solid var(--accent); background: #334155; }
@@ -135,9 +136,12 @@ video { width: 100%; height: 100%; }
                     <button class="btn btn-outline" onclick="joinRoom()">Войти</button>
                 </div>
                 <div class="control-group">
-                    <select id="playerSelect"><option value="kodik">Плеер: Kodik (Все озвучки)</option><option value="anilibria">Плеер: AniLibria</option></select>
-                    <select id="voiceSelect"><option>Озвучка: Студийная Банда</option><option>Озвучка: AniDUB</option><option>Озвучка: AniLibria</option><option>Субтитры</option></select>
-                    <select id="epSelect"></select>
+                    <select id="playerSelect" onchange="onPlayerChange()">
+                        <option value="anilibria">Плеер: AniLibria (1 озвучка)</option>
+                        <option value="kodik">Плеер: Kodik (Нужен токен)</option>
+                    </select>
+                    <select id="voiceSelect" style="display:none;"><option>Озвучка: Все студии</option></select>
+                    <select id="epSelect" onchange="playSelectedEpisode()"></select>
                 </div>
             </div>
             <div class="player-box"><video id="player" controls playsinline></video></div>
@@ -152,15 +156,28 @@ video { width: 100%; height: 100%; }
 </div>
 <div class="modal-overlay" id="authModal">
     <div class="modal">
-        <script src="/socket.io/socket.io.js"></script>
+        <div class="tabs">
+            <div class="tab active" id="tabReg" onclick="switchAuthTab('reg')">Регистрация</div>
+            <div class="tab" id="tabLogin" onclick="switchAuthTab('login')">Вход</div>
+        </div>
+        <h3 id="modalTitle" style="text-align:center;">Создать аккаунт</h3>
+        <input type="text" id="authUser" placeholder="Придумайте никнейм">
+        <input type="email" id="authEmail" placeholder="Электронная почта (Email)">
+        <input type="password" id="authPass" placeholder="Пароль">
+        <button class="btn" onclick="submitAuth()">Продолжить</button>
+        <button class="btn btn-outline" onclick="closeAuthModal()">Закрыть</button>
+    </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io();
 const player = document.getElementById('player');
-const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23334155'/><circle cx='50' cy='38' r='18' fill='%2394a3b8'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%2394a3b8'/></svg>";
+const hls = new Hls();
+const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23334155'/><circle cx='50' cy='38' r='18' fill='%2394a3b8'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%2394a3b8'/></svg>";
 
-let allAccounts = JSON.parse(localStorage.getItem('animeAccountsDB')) || [];
-let currentUser = JSON.parse(localStorage.getItem('animeCurrentUser')) || null;
-let authMode = 'reg', currentRoom = '', isRemote = false;
+let allAccounts = JSON.parse(localStorage.getItem('animeAccountsDB') || '[]');
+let currentUser = JSON.parse(localStorage.getItem('animeCurrentUser') || 'null');
+let authMode = 'reg', currentRoom = '', isRemote = false, currentStreams = [];
 
 function setTheme(mode) {
     if (mode === 'light') {
@@ -201,7 +218,7 @@ function updateAuthUI() {
 updateAuthUI();
 if (!currentUser) openAuthModal('reg');
 
-function openAuthModal(mode = 'reg') { switchAuthTab(mode); document.getElementById('authModal').style.display = 'flex'; }
+function openAuthModal(mode) { switchAuthTab(mode || 'reg'); document.getElementById('authModal').style.display = 'flex'; }
 function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
 
 function switchAuthTab(mode) {
@@ -279,6 +296,11 @@ function uploadAvatar(event) {
 
 function logout() { currentUser = null; localStorage.removeItem('animeCurrentUser'); updateAuthUI(); showCatalog(); openAuthModal('login'); }
 
+function onPlayerChange() {
+    const val = document.getElementById('playerSelect').value;
+    document.getElementById('voiceSelect').style.display = (val === 'kodik') ? 'inline-block' : 'none';
+}
+
 async function togglePiP() {
     try {
         if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -298,7 +320,7 @@ async function loadCatalog(query = '') {
         if (!Array.isArray(list) || list.length === 0) { grid.innerHTML = 'Ничего не найдено'; return; }
         list.forEach(anime => {
             const card = document.createElement('div'); card.className = 'card';
-            card.innerHTML = '<div class="card-poster"><div class="score-badge">★ ' + anime.score + '</div><img src="' + anime.poster + '"></div><div class="card-body"><div class="card-title">' + anime.title + '</div><div class="card-sub">Серий: ' + anime.episodes + ' • ' + anime.year + '</div></div>';
+            card.innerHTML = '<div class="card-poster"><div class="score-badge">★ ' + anime.score + '</div><img src="' + anime.poster + '" alt=""></div><div class="card-body"><div class="card-title">' + anime.title + '</div><div class="card-sub">Серий: ' + anime.episodes + ' • ' + anime.year + '</div></div>';
             card.onclick = () => openAnime(anime.id); grid.appendChild(card);
         });
     } catch (e) { grid.innerHTML = 'Ошибка загрузки каталога'; }
@@ -310,11 +332,25 @@ async function openAnime(id) {
     document.getElementById('watchView').style.display = 'flex';
     const detailsBox = document.getElementById('animeDetails'); detailsBox.innerHTML = 'Загрузка...';
     const res = await fetch('/api/anime/' + id); const anime = await res.json();
+    currentStreams = anime.streams || [];
     const epSelect = document.getElementById('epSelect'); epSelect.innerHTML = '';
-    for (let i = 1; i <= (anime.episodes || 12); i++) {
-        const opt = document.createElement('option'); opt.value = i; opt.innerText = 'Серия ' + i; epSelect.appendChild(opt);
+    const count = currentStreams.length > 0 ? currentStreams.length : (anime.episodesCount || 12);
+    for (let i = 0; i < count; i++) {
+        const opt = document.createElement('option'); opt.value = i; opt.innerText = 'Серия ' + (i + 1); epSelect.appendChild(opt);
     }
-    detailsBox.innerHTML = '<img src="' + anime.poster + '"><div class="details-text"><h1>' + anime.title + '</h1><div style="color:var(--accent); font-size:13px; font-weight:600;">Рейтинг: ★ ' + anime.score + ' • Серий: ' + anime.episodes + '</div><p>' + anime.description + '</p></div>';
+    detailsBox.innerHTML = '<img src="' + anime.poster + '"><div class="details-text"><h1>' + anime.title + '</h1><div style="color:var(--accent); font-size:13px; font-weight:600;">Рейтинг: ★ ' + anime.score + ' • Серий: ' + anime.episodesCount + '</div><p>' + anime.description + '</p></div>';
+    if (currentStreams.length > 0) playSelectedEpisode();
+}
+
+function playSelectedEpisode() {
+    const idx = parseInt(document.getElementById('epSelect').value || '0', 10);
+    const ep = currentStreams[idx];
+    if (!ep) return alert('Видео для этого аниме пока недоступно в AniLibria (подключите токен Kodik)');
+    const url = ep.hls_720 || ep.hls_480 || ep.hls_1080;
+    if (!url) return;
+    if (Hls.isSupported()) { hls.loadSource(url); hls.attachMedia(player); }
+    else if (player.canPlayType('application/vnd.apple.mpegurl')) { player.src = url; }
+    if (currentUser) { currentUser.episodesWatched = (currentUser.episodesWatched || 0) + 1; syncUserStorage(); }
 }
 
 function showCatalog() { document.getElementById('watchView').style.display = 'none'; document.getElementById('profileView').style.display = 'none'; document.getElementById('catalogView').style.display = 'block'; }
