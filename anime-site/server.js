@@ -37,13 +37,18 @@ function fixUrl(host, url) {
 }
 
 function norm(str) {
-    return String(str || '').toLowerCase().replace(/[^a-zа-яё0-9]+/gi, ' ').trim();
+    return String(str || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^a-zа-я0-9]+/gi, ' ')
+        .trim();
 }
 
-function pickBest(list, queries) {
-    const normQueries = queries.map(norm).filter(Boolean);
-    let best = list[0];
-    let bestScore = -1;
+function pickBest(list, queries, targetYear) {
+    const normQueries = queries.map(norm).filter(q => q.length >= 2);
+    if (normQueries.length === 0) return null;
+    let best = null;
+    let bestScore = 0;
 
     for (const item of list) {
         const names = [
@@ -55,20 +60,35 @@ function pickBest(list, queries) {
 
         let score = 0;
         for (const n of names) {
+            const nWords = n.split(' ').filter(Boolean);
             for (const q of normQueries) {
-                if (n === q) score = Math.max(score, 100);
-                else if (n.includes(q) || q.includes(n)) score = Math.max(score, 60);
+                const qWords = q.split(' ').filter(Boolean);
+                if (n === q) {
+                    score = Math.max(score, 120);
+                } else {
+                    const matched = qWords.filter(w => nWords.includes(w)).length;
+                    const ratio = matched / Math.max(qWords.length, nWords.length);
+                    if (ratio >= 0.75) {
+                        score = Math.max(score, Math.round(ratio * 100));
+                    }
+                }
             }
         }
-        if (score > bestScore) {
-            bestScore = score;
-            best = item;
+
+        if (score >= 70) {
+            const itemYear = String(item.year || (item.season && item.season.year) || '');
+            if (targetYear && itemYear === String(targetYear)) {
+                score += 15;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = item;
+            }
         }
     }
     return best;
 }
-
-async function fetchFromAnilibertyV1(queries) {
+async function fetchFromAnilibertyV1(queries, targetYear) {
     for (const q of queries) {
         if (!q) continue;
         try {
@@ -80,7 +100,8 @@ async function fetchFromAnilibertyV1(queries) {
             const list = Array.isArray(raw) ? raw : (Array.isArray(raw.data) ? raw.data : []);
             if (list.length === 0) continue;
 
-            const chosen = pickBest(list.slice(0, 6), queries);
+            const chosen = pickBest(list.slice(0, 12), queries, targetYear);
+            if (!chosen) continue;
             const key = chosen.alias || chosen.id;
             if (!key) continue;
 
@@ -95,7 +116,9 @@ async function fetchFromAnilibertyV1(queries) {
                     name: ep.name || '',
                     hls_1080: ep.hls_1080 || '',
                     hls_720: ep.hls_720 || '',
-                    hls_480: ep.hls_480 || ''
+                    hls_480: ep.hls_480 || '',
+                    opening: ep.opening || null,
+                    ending: ep.ending || null
                 }));
             }
         } catch (e) {}
@@ -103,19 +126,20 @@ async function fetchFromAnilibertyV1(queries) {
     return [];
 }
 
-async function fetchFromAnilibriaV3(queries) {
+async function fetchFromAnilibriaV3(queries, targetYear) {
     for (const q of queries) {
         if (!q) continue;
         try {
             const sUrl = 'https://anilibria.tv' + ['/v3', 'title', 'search'].join('/') +
-                '?limit=6&search=' + encodeURIComponent(q);
+                '?limit=12&search=' + encodeURIComponent(q);
             const r = await fetch(sUrl, { headers: LIB_HEADERS });
             if (!r.ok) continue;
             const data = await r.json();
             const list = Array.isArray(data.list) ? data.list : [];
             if (list.length === 0) continue;
 
-            const chosen = pickBest(list, queries);
+            const chosen = pickBest(list, queries, targetYear);
+            if (!chosen) continue;
             const playerObj = chosen.player || {};
             const host = playerObj.host || 'cache.libria.fun';
             const epMap = playerObj.list || {};
@@ -130,19 +154,15 @@ async function fetchFromAnilibriaV3(queries) {
                         name: ep.name || '',
                         hls_1080: full(hls.fhd),
                         hls_720: full(hls.hd),
-                        hls_480: full(hls.sd)
+                        hls_480: full(hls.sd),
+                        opening: null,
+                        ending: null
                     };
                 });
             }
         } catch (e) {}
     }
     return [];
-}
-
-async function fetchLibEpisodes(queries) {
-    const v1 = await fetchFromAnilibertyV1(queries);
-    if (v1.length > 0) return v1;
-    return await fetchFromAnilibriaV3(queries);
 }
 
 app.get('/api/anime', async (req, res) => {
@@ -155,7 +175,6 @@ app.get('/api/anime', async (req, res) => {
         if (!r.ok) return res.json([]);
         const data = await r.json();
         if (!Array.isArray(data)) return res.json([]);
-
         res.json(data.map(a => ({
             id: a.id,
             title: a.russian || a.name,
@@ -176,12 +195,10 @@ app.get('/api/anime/:id', async (req, res) => {
     try {
         const animeUrl = SHIKI_HOST + ['/api', 'animes', id].join('/');
         const rolesUrl = SHIKI_HOST + ['/api', 'animes', id, 'roles'].join('/');
-
         const [rAnime, rRoles] = await Promise.all([
             fetch(animeUrl, { headers: SHIKI_HEADERS }),
             fetch(rolesUrl, { headers: SHIKI_HEADERS }).catch(() => null)
         ]);
-
         if (!rAnime.ok) return res.status(rAnime.status).json({ error: 'Тайтл не найден' });
         const a = await rAnime.json();
 
@@ -196,19 +213,20 @@ app.get('/api/anime/:id', async (req, res) => {
                         name: item.character.russian || item.character.name,
                         image: fixUrl(SHIKI_HOST, item.character.image && (item.character.image.original || item.character.image.preview))
                     };
-                    if (Array.isArray(item.roles) && item.roles.includes('Main')) {
-                        mainCharacters.push(ch);
-                    } else if (Array.isArray(item.roles) && item.roles.includes('Supporting')) {
-                        supportingCharacters.push(ch);
-                    }
+                    if (Array.isArray(item.roles) && item.roles.includes('Main')) mainCharacters.push(ch);
+                    else if (Array.isArray(item.roles) && item.roles.includes('Supporting')) supportingCharacters.push(ch);
                 }
             }
         }
 
         const titleRu = a.russian || a.name;
+        const year = a.aired_on ? String(a.aired_on).slice(0, 4) : '';
+        const englishTitles = Array.isArray(a.english) ? a.english.filter(Boolean) : [];
+        const queryList = [titleRu, a.name, ...englishTitles];
         const genres = Array.isArray(a.genres) ? a.genres.map(g => g.russian || g.name) : [];
         const cleanDesc = (a.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '');
-        const streams = await fetchLibEpisodes([titleRu, a.name]);
+        let streams = await fetchFromAnilibertyV1(queryList, year);
+        if (streams.length === 0) streams = await fetchFromAnilibriaV3(queryList, year);
 
         res.json({
             title: titleRu,
@@ -218,7 +236,7 @@ app.get('/api/anime/:id', async (req, res) => {
             status: STATUS_MAP[a.status] || 'Неизвестно',
             statusRaw: a.status || '',
             kind: KIND_MAP[a.kind] || '',
-            year: a.aired_on ? String(a.aired_on).slice(0, 4) : '',
+            year: year,
             episodesCount: a.episodes || a.episodes_aired || 0,
             genres: genres,
             description: cleanDesc,
