@@ -16,13 +16,12 @@ const SHIKI_HEADERS = {
     'Accept': 'application/json'
 };
 const LIB_HOST = 'https://aniliberty.top';
-
-const STATUS_MAP = {
-    released: 'Вышло',
-    ongoing: 'Онгоинг',
-    anons: 'Анонс'
+const LIB_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 AniromApp/1.0',
+    'Accept': 'application/json'
 };
 
+const STATUS_MAP = { released: 'Вышло', ongoing: 'Онгоинг', anons: 'Анонс' };
 const KIND_MAP = {
     tv: 'ТВ-сериал',
     movie: 'Фильм',
@@ -37,20 +36,56 @@ function fixUrl(host, url) {
     return url.startsWith('http') ? url : host + url;
 }
 
-async function fetchLibEpisodes(queries) {
+function norm(str) {
+    return String(str || '').toLowerCase().replace(/[^a-zа-яё0-9]+/gi, ' ').trim();
+}
+
+function pickBest(list, queries) {
+    const normQueries = queries.map(norm).filter(Boolean);
+    let best = list[0];
+    let bestScore = -1;
+
+    for (const item of list) {
+        const names = [
+            item.name && item.name.main,
+            item.name && item.name.english,
+            item.names && item.names.ru,
+            item.names && item.names.en
+        ].map(norm).filter(Boolean);
+
+        let score = 0;
+        for (const n of names) {
+            for (const q of normQueries) {
+                if (n === q) score = Math.max(score, 100);
+                else if (n.includes(q) || q.includes(n)) score = Math.max(score, 60);
+            }
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            best = item;
+        }
+    }
+    return best;
+}
+
+async function fetchFromAnilibertyV1(queries) {
     for (const q of queries) {
         if (!q) continue;
         try {
-            const sUrl = LIB_HOST + ['/api', 'v1', 'app', 'search', 'releases'].join('/') + '?query=' + encodeURIComponent(q);
-            const r = await fetch(sUrl, { headers: { 'Accept': 'application/json' } });
+            const sUrl = LIB_HOST + ['/api', 'v1', 'app', 'search', 'releases'].join('/') +
+                '?query=' + encodeURIComponent(q);
+            const r = await fetch(sUrl, { headers: LIB_HEADERS });
             if (!r.ok) continue;
-            const list = await r.json();
-            if (!Array.isArray(list) || list.length === 0) continue;
+            const raw = await r.json();
+            const list = Array.isArray(raw) ? raw : (Array.isArray(raw.data) ? raw.data : []);
+            if (list.length === 0) continue;
 
-            const first = list[0];
-            const key = first.alias || first.id;
+            const chosen = pickBest(list.slice(0, 6), queries);
+            const key = chosen.alias || chosen.id;
+            if (!key) continue;
+
             const relUrl = LIB_HOST + ['/api', 'v1', 'anime', 'releases', key].join('/');
-            const relRes = await fetch(relUrl, { headers: { 'Accept': 'application/json' } });
+            const relRes = await fetch(relUrl, { headers: LIB_HEADERS });
             if (!relRes.ok) continue;
             const relData = await relRes.json();
             const eps = Array.isArray(relData.episodes) ? relData.episodes : [];
@@ -66,6 +101,48 @@ async function fetchLibEpisodes(queries) {
         } catch (e) {}
     }
     return [];
+}
+
+async function fetchFromAnilibriaV3(queries) {
+    for (const q of queries) {
+        if (!q) continue;
+        try {
+            const sUrl = 'https://anilibria.tv' + ['/v3', 'title', 'search'].join('/') +
+                '?limit=6&search=' + encodeURIComponent(q);
+            const r = await fetch(sUrl, { headers: LIB_HEADERS });
+            if (!r.ok) continue;
+            const data = await r.json();
+            const list = Array.isArray(data.list) ? data.list : [];
+            if (list.length === 0) continue;
+
+            const chosen = pickBest(list, queries);
+            const playerObj = chosen.player || {};
+            const host = playerObj.host || 'cache.libria.fun';
+            const epMap = playerObj.list || {};
+            const keys = Object.keys(epMap).sort((a, b) => Number(a) - Number(b));
+            if (keys.length > 0) {
+                return keys.map(k => {
+                    const ep = epMap[k];
+                    const hls = ep.hls || {};
+                    const full = (p) => (p ? (p.startsWith('http') ? p : 'https://' + host + p) : '');
+                    return {
+                        number: ep.episode || Number(k),
+                        name: ep.name || '',
+                        hls_1080: full(hls.fhd),
+                        hls_720: full(hls.hd),
+                        hls_480: full(hls.sd)
+                    };
+                });
+            }
+        } catch (e) {}
+    }
+    return [];
+}
+
+async function fetchLibEpisodes(queries) {
+    const v1 = await fetchFromAnilibertyV1(queries);
+    if (v1.length > 0) return v1;
+    return await fetchFromAnilibriaV3(queries);
 }
 
 app.get('/api/anime', async (req, res) => {
