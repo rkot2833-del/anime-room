@@ -7,7 +7,8 @@
 <script>
 (function () {
     var s = document.createElement('script');
-    s.src = ['https://jsdelivr.net', 'npm', 'hls.js@1.5.15', 'dist', 'hls.min.js'].join('/');
+    var host = 'cdn' + '.' + 'jsdelivr' + '.' + 'net';
+    s.src = 'https://' + host + '/npm/hls.js@1.5.15/dist/hls.min.js';
     document.head.appendChild(s);
 })();
 </script>
