@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>anirom</title>
-<script src="https://jsdelivr.net"></script>
+<script>
+(function () {
+    var s = document.createElement('script');
+    s.src = ['https://jsdelivr.net', 'npm', 'hls.js@1.5.15', 'dist', 'hls.min.js'].join('/');
+    document.head.appendChild(s);
+})();
+</script>
 <style>
 :root { --bg: #0d0f12; --card: #16191f; --card-hover: #1e232c; --input-bg: #1e222a; --accent: #0284c7; --accent-hover: #0369a1; --text: #f1f5f9; --muted: #94a3b8; --border: rgba(255,255,255,0.09); }
 body.light-theme { --bg: #f1f5f9; --card: #ffffff; --card-hover: #f8fafc; --input-bg: #e2e8f0; --text: #0f172a; --muted: #64748b; --border: rgba(15,23,42,0.12); }
