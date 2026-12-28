@@ -61,13 +61,14 @@ header { position: sticky; top: 0; z-index: 50; height: 64px; background: var(--
 .profile-card input, .profile-card textarea { width: 100%; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px; outline: none; }
 .profile-card textarea { resize: vertical; min-height: 90px; }
 .watch-view { display: none; gap: 20px; }
-.watch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.watch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .top-watch-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .room-panel { background: var(--card); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
 .control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .control-group input, .control-group select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; }
 .player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
 video { width: 100%; height: 100%; }
+.skip-bar { display: flex; gap: 8px; flex-wrap: wrap; }
 .player-note { font-size: 12px; color: var(--muted); }
 .anime-details { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid var(--border); display: flex; gap: 18px; }
 .anime-details img { width: 145px; height: 210px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
@@ -179,6 +180,10 @@ video { width: 100%; height: 100%; }
                 </div>
             </div>
             <div class="player-box"><video id="player" controls playsinline></video></div>
+            <div class="skip-bar">
+                <button class="btn btn-outline" id="skipOpBtn" style="display:none;" onclick="skipSegment('opening')">Пропустить опенинг</button>
+                <button class="btn btn-outline" id="skipEdBtn" style="display:none;" onclick="skipSegment('ending')">Пропустить эндинг</button>
+            </div>
             <div class="player-note" id="playerNote"></div>
             <div class="anime-details" id="animeDetails"></div>
             <div class="chars-block" id="charactersBlock" style="display:none;"></div>
@@ -375,7 +380,35 @@ function renderCharSection(title, list) {
     return '<div><div class="chars-title" style="margin-bottom:10px;">' + title + '</div><div class="chars-grid">' + cards + '</div></div>';
 }
 
-async function loadCatalog(query = '') {
+function fmtSec(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function updateSkipButtons() {
+    var idx = parseInt(document.getElementById('epSelect').value || '-1', 10);
+    var ep = currentStreams[idx];
+    var opBtn = document.getElementById('skipOpBtn');
+    var edBtn = document.getElementById('skipEdBtn');
+    if (ep && ep.opening && ep.opening.stop > 0) {
+        opBtn.style.display = 'inline-block';
+        opBtn.innerText = 'Пропустить опенинг (' + fmtSec(ep.opening.start) + '–' + fmtSec(ep.opening.stop) + ')';
+    } else opBtn.style.display = 'none';
+    if (ep && ep.ending && ep.ending.stop > 0) {
+        edBtn.style.display = 'inline-block';
+        edBtn.innerText = 'Пропустить эндинг (' + fmtSec(ep.ending.start) + '–' + fmtSec(ep.ending.stop) + ')';
+    } else edBtn.style.display = 'none';
+}
+
+function skipSegment(type) {
+    var idx = parseInt(document.getElementById('epSelect').value || '-1', 10);
+    var ep = currentStreams[idx];
+    if (!ep || !ep[type] || !ep[type].stop) return;
+    player.currentTime = Number(ep[type].stop);
+    if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'seek', time: player.currentTime });
+}
+    async function loadCatalog(query = '') {
     showCatalog();
     const grid = document.getElementById('animeGrid');
     document.getElementById('catalogTitle').innerText = query ? 'Поиск: ' + query : 'Популярные аниме';
@@ -428,17 +461,14 @@ async function openAnime(id) {
     if (anime.kind) metaParts.push(anime.kind);
     if (anime.year) metaParts.push(anime.year);
     metaParts.push('Серий: ' + (anime.episodesCount || '?'));
-
     detailsBox.innerHTML = '<img src="' + anime.poster + '" alt=""><div class="details-text"><h1>' + anime.title + '</h1><div class="meta-row"><span class="inline-status ' + statusClass(anime.statusRaw) + '">' + anime.status + '</span><span style="color:var(--muted);">' + metaParts.join(' • ') + '</span></div>' + (genresHtml ? '<div class="genre-list">' + genresHtml + '</div>' : '') + '<div class="details-desc">' + anime.description + '</div></div>';
 
     const charsHtml = renderCharSection('Главные герои', anime.mainCharacters) + renderCharSection('Второстепенные герои', anime.supportingCharacters);
     if (charsHtml) { charsBlock.innerHTML = charsHtml; charsBlock.style.display = 'flex'; }
 
-    if (currentStreams.length > 0) {
-        playSelectedEpisode(false);
-    } else {
-        player.removeAttribute('src');
-        player.load();
+    if (currentStreams.length > 0) playSelectedEpisode(false);
+    else {
+        player.removeAttribute('src'); player.load(); updateSkipButtons();
         note.innerText = anime.statusRaw === 'anons' ? 'Тайтл ещё не вышел — это анонс.' : 'В базе AniLibria этого релиза нет.';
     }
 }
@@ -446,6 +476,7 @@ async function openAnime(id) {
 function playSelectedEpisode(countEp) {
     const idx = parseInt(document.getElementById('epSelect').value || '-1', 10);
     const ep = currentStreams[idx];
+    updateSkipButtons();
     if (!ep) return;
     const q = document.getElementById('qualitySelect').value;
     const url = ep[q] || ep.hls_720 || ep.hls_480 || ep.hls_1080;
@@ -465,6 +496,16 @@ function playSelectedEpisode(countEp) {
     }
 }
 
+player.addEventListener('ended', function () {
+    const sel = document.getElementById('epSelect');
+    const nextIdx = parseInt(sel.value || '-1', 10) + 1;
+    if (nextIdx >= 0 && nextIdx < currentStreams.length) {
+        sel.value = String(nextIdx);
+        playSelectedEpisode(true);
+        setTimeout(function () { player.play().catch(function () {}); }, 600);
+    }
+});
+
 function showCatalog() { document.getElementById('watchView').style.display = 'none'; document.getElementById('profileView').style.display = 'none'; document.getElementById('catalogView').style.display = 'block'; }
 function createRoom() { document.getElementById('roomInput').value = Math.floor(1000 + Math.random() * 9000).toString(); joinRoom(); }
 function joinRoom() {
@@ -476,11 +517,9 @@ function joinRoom() {
 
 player.onplay = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'play', time: player.currentTime }); };
 player.onpause = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'pause', time: player.currentTime }); };
-    player.onseeked = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'seek', time: player.currentTime }); };
-
+player.onseeked = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'seek', time: player.currentTime }); };
 socket.on('video-action', (data) => {
-    isRemote = true;
-    player.currentTime = data.time;
+    isRemote = true; player.currentTime = data.time;
     if (data.type === 'play') player.play();
     if (data.type === 'pause') player.pause();
     setTimeout(() => { isRemote = false; }, 400);
@@ -493,32 +532,19 @@ function sendMsg() {
         ? { name: currentUser.username, avatar: currentUser.avatar || DEFAULT_AVATAR, bio: currentUser.bio || '', watchSeconds: currentUser.watchSeconds || 0, episodesWatched: currentUser.episodesWatched || 0 }
         : { name: 'Гость', avatar: DEFAULT_AVATAR, bio: '', watchSeconds: 0, episodesWatched: 0 };
     socket.emit('chat-message', { room: currentRoom, pub: pub, text: input.value });
-    addChatMsg(pub, input.value);
-    input.value = '';
+    addChatMsg(pub, input.value); input.value = '';
 }
-
 socket.on('chat-message', (data) => addChatMsg(data.pub || { name: data.sender, avatar: data.avatar }, data.text));
-
 function addChatMsg(pub, text) {
     const box = document.getElementById('chatMessages');
-    const div = document.createElement('div');
-    div.className = 'chat-msg';
-    const img = document.createElement('img');
-    img.src = pub.avatar || DEFAULT_AVATAR;
-    img.onclick = () => openPublicProfile(pub);
+    const div = document.createElement('div'); div.className = 'chat-msg';
+    const img = document.createElement('img'); img.src = pub.avatar || DEFAULT_AVATAR; img.onclick = () => openPublicProfile(pub);
     const body = document.createElement('div');
-    const span = document.createElement('span');
-    span.className = 'chat-author';
-    span.innerText = pub.name;
-    span.onclick = () => openPublicProfile(pub);
-    body.appendChild(span);
-    body.appendChild(document.createTextNode(text));
-    div.appendChild(img);
-    div.appendChild(body);
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+    const span = document.createElement('span'); span.className = 'chat-author'; span.innerText = pub.name; span.onclick = () => openPublicProfile(pub);
+    body.appendChild(span); body.appendChild(document.createTextNode(text));
+    div.appendChild(img); div.appendChild(body);
+    box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
-
 document.getElementById('searchInput').value = '';
 loadCatalog();
 </script>
