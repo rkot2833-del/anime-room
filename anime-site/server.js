@@ -44,13 +44,41 @@ function norm(str) {
         .trim();
 }
 
-function pickBest(list, queries, targetYear) {
+function getItemKind(item) {
+    const raw = (item.type && (item.type.value || item.type.string || item.type.full_string)) || '';
+    const s = String(raw).toLowerCase();
+    if (s.includes('movie') || s.includes('фильм')) return 'movie';
+    if (s.includes('tv') || s.includes('тв')) return 'tv';
+    if (s.includes('ova')) return 'ova';
+    if (s.includes('ona')) return 'ona';
+    if (s.includes('special') || s.includes('спешл')) return 'special';
+    return '';
+}
+
+function getItemEpisodes(item) {
+    if (typeof item.episodes_total === 'number' && item.episodes_total > 0) return item.episodes_total;
+    if (item.type && typeof item.type.episodes === 'number' && item.type.episodes > 0) return item.type.episodes;
+    if (Array.isArray(item.episodes) && item.episodes.length > 0) return item.episodes.length;
+    return 0;
+}
+
+function pickBest(list, queries, meta) {
     const normQueries = queries.map(norm).filter(q => q.length >= 2);
     if (normQueries.length === 0) return null;
+    const targetYear = meta && meta.year ? String(meta.year) : '';
+    const targetKind = meta && meta.kind ? String(meta.kind) : '';
+    const targetEps = Number((meta && meta.episodes) || 0);
     let best = null;
     let bestScore = 0;
 
     for (const item of list) {
+        const itemKind = getItemKind(item);
+        const itemEps = getItemEpisodes(item);
+
+        if (targetKind === 'movie' && itemEps > 2) continue;
+        if (targetKind && targetKind !== 'movie' && itemKind === 'movie') continue;
+        if (targetEps >= 4 && itemEps === 1) continue;
+
         const names = [
             item.name && item.name.main,
             item.name && item.name.english,
@@ -77,9 +105,9 @@ function pickBest(list, queries, targetYear) {
 
         if (score >= 70) {
             const itemYear = String(item.year || (item.season && item.season.year) || '');
-            if (targetYear && itemYear === String(targetYear)) {
-                score += 15;
-            }
+            if (targetYear && itemYear === targetYear) score += 20;
+            else if (targetYear && itemYear && Math.abs(Number(itemYear) - Number(targetYear)) >= 2) score -= 25;
+            if (targetKind && itemKind === targetKind) score += 15;
             if (score > bestScore) {
                 bestScore = score;
                 best = item;
@@ -88,7 +116,7 @@ function pickBest(list, queries, targetYear) {
     }
     return best;
 }
-async function fetchFromAnilibertyV1(queries, targetYear) {
+async function fetchFromAnilibertyV1(queries, meta) {
     for (const q of queries) {
         if (!q) continue;
         try {
@@ -100,7 +128,7 @@ async function fetchFromAnilibertyV1(queries, targetYear) {
             const list = Array.isArray(raw) ? raw : (Array.isArray(raw.data) ? raw.data : []);
             if (list.length === 0) continue;
 
-            const chosen = pickBest(list.slice(0, 12), queries, targetYear);
+            const chosen = pickBest(list.slice(0, 12), queries, meta);
             if (!chosen) continue;
             const key = chosen.alias || chosen.id;
             if (!key) continue;
@@ -110,6 +138,7 @@ async function fetchFromAnilibertyV1(queries, targetYear) {
             if (!relRes.ok) continue;
             const relData = await relRes.json();
             const eps = Array.isArray(relData.episodes) ? relData.episodes : [];
+            if (meta && meta.episodes >= 4 && eps.length <= 1) continue;
             if (eps.length > 0) {
                 return eps.map((ep, i) => ({
                     number: ep.ordinal || (i + 1),
@@ -126,7 +155,7 @@ async function fetchFromAnilibertyV1(queries, targetYear) {
     return [];
 }
 
-async function fetchFromAnilibriaV3(queries, targetYear) {
+async function fetchFromAnilibriaV3(queries, meta) {
     for (const q of queries) {
         if (!q) continue;
         try {
@@ -138,12 +167,13 @@ async function fetchFromAnilibriaV3(queries, targetYear) {
             const list = Array.isArray(data.list) ? data.list : [];
             if (list.length === 0) continue;
 
-            const chosen = pickBest(list, queries, targetYear);
+            const chosen = pickBest(list, queries, meta);
             if (!chosen) continue;
             const playerObj = chosen.player || {};
             const host = playerObj.host || 'cache.libria.fun';
             const epMap = playerObj.list || {};
             const keys = Object.keys(epMap).sort((a, b) => Number(a) - Number(b));
+            if (meta && meta.episodes >= 4 && keys.length <= 1) continue;
             if (keys.length > 0) {
                 return keys.map(k => {
                     const ep = epMap[k];
@@ -221,12 +251,14 @@ app.get('/api/anime/:id', async (req, res) => {
 
         const titleRu = a.russian || a.name;
         const year = a.aired_on ? String(a.aired_on).slice(0, 4) : '';
+        const episodesCount = a.episodes || a.episodes_aired || 0;
+        const meta = { year: year, kind: a.kind || '', episodes: episodesCount };
         const englishTitles = Array.isArray(a.english) ? a.english.filter(Boolean) : [];
         const queryList = [titleRu, a.name, ...englishTitles];
         const genres = Array.isArray(a.genres) ? a.genres.map(g => g.russian || g.name) : [];
         const cleanDesc = (a.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '');
-        let streams = await fetchFromAnilibertyV1(queryList, year);
-        if (streams.length === 0) streams = await fetchFromAnilibriaV3(queryList, year);
+        let streams = await fetchFromAnilibertyV1(queryList, meta);
+        if (streams.length === 0) streams = await fetchFromAnilibriaV3(queryList, meta);
 
         res.json({
             title: titleRu,
@@ -237,7 +269,7 @@ app.get('/api/anime/:id', async (req, res) => {
             statusRaw: a.status || '',
             kind: KIND_MAP[a.kind] || '',
             year: year,
-            episodesCount: a.episodes || a.episodes_aired || 0,
+            episodesCount: episodesCount,
             genres: genres,
             description: cleanDesc,
             mainCharacters: mainCharacters.slice(0, 12),
