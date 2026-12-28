@@ -6,36 +6,40 @@
 <title>ANIME-SITE</title>
 <script src="https://jsdelivr.net"></script>
 <style>
-:root { --bg: #0d0f12; --card: #16191f; --input-bg: #1e222a; --accent: #0284c7; --accent-hover: #0369a1; --text: #f1f5f9; --muted: #94a3b8; --border: rgba(255,255,255,0.08); }
-body.light-theme { --bg: #f1f5f9; --card: #ffffff; --input-bg: #e2e8f0; --text: #0f172a; --muted: #64748b; --border: rgba(15,23,42,0.12); }
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+:root { --bg: #0d0f12; --card: #16191f; --card-hover: #1e232c; --input-bg: #1e222a; --accent: #0284c7; --accent-hover: #0369a1; --text: #f1f5f9; --muted: #94a3b8; --border: rgba(255,255,255,0.09); }
+body.light-theme { --bg: #f1f5f9; --card: #ffffff; --card-hover: #f8fafc; --input-bg: #e2e8f0; --text: #0f172a; --muted: #64748b; --border: rgba(15,23,42,0.12); }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
 body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 header { position: sticky; top: 0; z-index: 50; height: 64px; background: var(--card); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .logo { font-size: 19px; font-weight: 800; color: var(--text); cursor: pointer; white-space: nowrap; padding: 6px 10px; border-radius: 8px; }
+.logo:hover { background: var(--input-bg); }
 .logo span { color: var(--accent); }
-.search-bar { display: flex; flex: 1; max-width: 500px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+.search-bar { display: flex; flex: 1; max-width: 520px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
 .search-bar input { flex: 1; background: transparent; border: none; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; }
 .search-bar button { background: var(--accent); color: #fff; border: none; padding: 0 18px; font-weight: 600; cursor: pointer; }
+.search-bar button:hover { background: var(--accent-hover); }
 .btn { background: var(--accent); color: #fff; border: none; padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--accent-hover); }
 .btn-outline { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); }
 .btn-outline.active-theme { border-color: var(--accent); background: var(--accent); color: #fff; }
 .user-badge { display: flex; align-items: center; gap: 8px; background: var(--input-bg); padding: 5px 12px 5px 6px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); }
-.avatar-img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #334155; }
+.user-badge:hover { border-color: var(--accent); }
+.avatar-img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: center; background: #334155; }
 .container { max-width: 1320px; width: 100%; margin: 0 auto; padding: 20px; flex: 1; }
 .section-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; }
-.anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 16px; }
-.card { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; }
-.card:hover { border-color: var(--accent); }
+.anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.card { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; transition: transform 0.15s, border-color 0.15s; }
+.card:hover { transform: translateY(-3px); border-color: var(--accent); background: var(--card-hover); }
 .card-poster { position: relative; aspect-ratio: 2/3; background: var(--input-bg); }
 .card-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .score-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.85); color: #fbbf24; font-weight: 700; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
-.card-body { padding: 10px; }
-.card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-body { padding: 10px 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-sub { font-size: 12px; color: var(--muted); }
     .profile-page { display: none; flex-direction: column; gap: 20px; max-width: 960px; margin: 0 auto; }
 .profile-banner { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
 .profile-ava-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.profile-big-ava { width: 130px; height: 130px; border-radius: 16px; object-fit: cover; border: 2px solid var(--accent); background: #334155; }
+.profile-big-ava { width: 130px; height: 130px; border-radius: 16px; object-fit: cover; object-position: center; border: 2px solid var(--accent); background: #334155; }
 .profile-info-col { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; }
 .profile-stats { display: flex; gap: 14px; flex-wrap: wrap; }
 .stat-box { background: var(--input-bg); padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border); }
@@ -52,16 +56,19 @@ header { position: sticky; top: 0; z-index: 50; height: 64px; background: var(--
 .room-panel { background: var(--card); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
 .control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .control-group input, .control-group select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; }
-.player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
+.player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
 video { width: 100%; height: 100%; }
 .anime-details { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid var(--border); display: flex; gap: 18px; }
-.anime-details img { width: 130px; height: 185px; object-fit: cover; border-radius: 8px; }
+.anime-details img { width: 130px; height: 185px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.details-text h1 { font-size: 20px; margin-bottom: 6px; }
+.details-text p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
 .chat-box { width: 330px; background: var(--card); border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; height: 560px; }
 .chat-header { padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
 .chat-messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.chat-msg { background: var(--input-bg); padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; }
-.chat-msg img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
-.chat-msg-body span { color: var(--accent); font-weight: 600; font-size: 11px; display: block; }
+.chat-msg { background: var(--input-bg); padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+.chat-msg img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; cursor: pointer; flex-shrink: 0; }
+.chat-author { color: var(--accent); font-weight: 600; font-size: 12px; display: block; margin-bottom: 2px; cursor: pointer; }
+.chat-author:hover { text-decoration: underline; }
 .chat-input { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
 .chat-input input { flex: 1; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; outline: none; }
 .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
@@ -75,7 +82,7 @@ video { width: 100%; height: 100%; }
 </head>
 <body>
 <header>
-    <div class="logo" onclick="showCatalog()">▶ ANIME<span>-SITE</span></div>
+    <div class="logo" onclick="showCatalog()">ANIME<span>-SITE</span></div>
     <div class="search-bar">
         <input type="search" id="searchInput" name="anime_search_query" autocomplete="off" placeholder="Поиск аниме..." onkeypress="if(event.key==='Enter') loadCatalog(this.value)">
         <button onclick="loadCatalog(document.getElementById('searchInput').value)">Найти</button>
@@ -149,7 +156,7 @@ video { width: 100%; height: 100%; }
         </div>
         <div class="chat-box">
             <div class="chat-header">Чат комнаты</div>
-            <div class="chat-messages" id="chatMessages"><div class="chat-msg"><div class="chat-msg-body"><span>Система</span>Нажмите «Создать комнату» и отправьте код другу</div></div></div>
+            <div class="chat-messages" id="chatMessages"></div>
             <div class="chat-input"><input type="text" id="msgInput" autocomplete="off" placeholder="Сообщение..." onkeypress="if(event.key==='Enter') sendMsg()"><button class="btn" onclick="sendMsg()">></button></div>
         </div>
     </div>
@@ -166,6 +173,18 @@ video { width: 100%; height: 100%; }
         <input type="password" id="authPass" placeholder="Пароль">
         <button class="btn" onclick="submitAuth()">Продолжить</button>
         <button class="btn btn-outline" onclick="closeAuthModal()">Закрыть</button>
+    </div>
+</div>
+<div class="modal-overlay" id="publicProfileModal" onclick="if(event.target===this) closePublicProfile()">
+    <div class="modal" style="align-items:center; text-align:center;">
+        <img id="pubAva" class="profile-big-ava" src="">
+        <h3 id="pubName">Никнейм</h3>
+        <div id="pubBio" style="color:var(--muted); font-size:13px;"></div>
+        <div class="profile-stats" style="justify-content:center; width:100%;">
+            <div class="stat-box"><div class="stat-val" id="pubHours">0.0 ч.</div><div class="stat-lbl">Часов</div></div>
+            <div class="stat-box"><div class="stat-val" id="pubEps">0</div><div class="stat-lbl">Серий</div></div>
+        </div>
+        <button class="btn btn-outline" style="width:100%;" onclick="closePublicProfile()">Закрыть</button>
     </div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -294,12 +313,18 @@ function uploadAvatar(event) {
     reader.readAsDataURL(file);
 }
 
-function logout() { currentUser = null; localStorage.removeItem('animeCurrentUser'); updateAuthUI(); showCatalog(); openAuthModal('login'); }
-
-function onPlayerChange() {
-    const val = document.getElementById('playerSelect').value;
-    document.getElementById('voiceSelect').style.display = (val === 'kodik') ? 'inline-block' : 'none';
+function openPublicProfile(pub) {
+    document.getElementById('pubAva').src = pub.avatar || DEFAULT_AVATAR;
+    document.getElementById('pubName').innerText = pub.name || 'Гость';
+    document.getElementById('pubBio').innerText = pub.bio || '';
+    document.getElementById('pubHours').innerText = ((pub.watchSeconds || 0) / 3600).toFixed(1) + ' ч.';
+    document.getElementById('pubEps').innerText = pub.episodesWatched || 0;
+    document.getElementById('publicProfileModal').style.display = 'flex';
 }
+function closePublicProfile() { document.getElementById('publicProfileModal').style.display = 'none'; }
+
+function logout() { currentUser = null; localStorage.removeItem('animeCurrentUser'); updateAuthUI(); showCatalog(); openAuthModal('login'); }
+function onPlayerChange() { document.getElementById('voiceSelect').style.display = (document.getElementById('playerSelect').value === 'kodik') ? 'inline-block' : 'none'; }
 
 async function togglePiP() {
     try {
@@ -359,7 +384,7 @@ function joinRoom() {
     currentRoom = document.getElementById('roomInput').value.trim();
     if (!currentRoom) return alert('Введите или создайте код комнаты');
     socket.emit('join-room', currentRoom);
-    addChatMsg('Система', DEFAULT_AVATAR, 'Комната #' + currentRoom + ' активна. Отправьте код другу!');
+    addChatMsg({ name: 'Система', avatar: DEFAULT_AVATAR, bio: '', watchSeconds: 0, episodesWatched: 0 }, 'Комната #' + currentRoom + ' активна. Отправьте код другу!');
 }
 
 player.onplay = () => { if (currentRoom && !isRemote) socket.emit('video-action', { room: currentRoom, type: 'play', time: player.currentTime }); };
@@ -376,19 +401,20 @@ socket.on('video-action', (data) => {
 function sendMsg() {
     const input = document.getElementById('msgInput');
     if (!input.value.trim() || !currentRoom) return;
-    const sender = currentUser ? currentUser.username : 'Гость';
-    const avatar = currentUser ? (currentUser.avatar || DEFAULT_AVATAR) : DEFAULT_AVATAR;
-    socket.emit('chat-message', { room: currentRoom, sender, avatar, text: input.value });
-    addChatMsg(sender, avatar, input.value); input.value = '';
+    const pub = currentUser
+        ? { name: currentUser.username, avatar: currentUser.avatar || DEFAULT_AVATAR, bio: currentUser.bio || '', watchSeconds: currentUser.watchSeconds || 0, episodesWatched: currentUser.episodesWatched || 0 }
+        : { name: 'Гость', avatar: DEFAULT_AVATAR, bio: '', watchSeconds: 0, episodesWatched: 0 };
+    socket.emit('chat-message', { room: currentRoom, pub: pub, text: input.value });
+    addChatMsg(pub, input.value); input.value = '';
 }
-socket.on('chat-message', (data) => addChatMsg(data.sender, data.avatar, data.text));
+socket.on('chat-message', (data) => addChatMsg(data.pub || { name: data.sender, avatar: data.avatar }, data.text));
 
-function addChatMsg(sender, avatar, text) {
+function addChatMsg(pub, text) {
     const box = document.getElementById('chatMessages');
     const div = document.createElement('div'); div.className = 'chat-msg';
-    const img = document.createElement('img'); img.src = avatar || DEFAULT_AVATAR;
-    const body = document.createElement('div'); body.className = 'chat-msg-body';
-    const span = document.createElement('span'); span.innerText = sender;
+    const img = document.createElement('img'); img.src = pub.avatar || DEFAULT_AVATAR; img.onclick = () => openPublicProfile(pub);
+    const body = document.createElement('div');
+    const span = document.createElement('span'); span.className = 'chat-author'; span.innerText = pub.name; span.onclick = () => openPublicProfile(pub);
     body.appendChild(span); body.appendChild(document.createTextNode(text));
     div.appendChild(img); div.appendChild(body);
     box.appendChild(div); box.scrollTop = box.scrollHeight;
