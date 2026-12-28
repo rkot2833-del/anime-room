@@ -12,104 +12,142 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const SHIKI_HOST = 'https://shikimori.one';
 const SHIKI_HEADERS = {
-    'User-Agent': 'AnimeSiteRoom/1.0',
+    'User-Agent': 'AniromApp/1.0',
     'Accept': 'application/json'
 };
+const LIB_HOST = 'https://aniliberty.top';
 
-function fixPoster(url) {
+const STATUS_MAP = {
+    released: 'Вышло',
+    ongoing: 'Онгоинг',
+    anons: 'Анонс'
+};
+
+const KIND_MAP = {
+    tv: 'ТВ-сериал',
+    movie: 'Фильм',
+    ova: 'OVA',
+    ona: 'ONA',
+    special: 'Спешл',
+    tv_special: 'ТВ-спешл'
+};
+
+function fixUrl(host, url) {
     if (!url) return '';
-    return url.startsWith('http') ? url : SHIKI_HOST + url;
+    return url.startsWith('http') ? url : host + url;
+}
+
+async function fetchLibEpisodes(queries) {
+    for (const q of queries) {
+        if (!q) continue;
+        try {
+            const sUrl = LIB_HOST + ['/api', 'v1', 'app', 'search', 'releases'].join('/') + '?query=' + encodeURIComponent(q);
+            const r = await fetch(sUrl, { headers: { 'Accept': 'application/json' } });
+            if (!r.ok) continue;
+            const list = await r.json();
+            if (!Array.isArray(list) || list.length === 0) continue;
+
+            const first = list[0];
+            const key = first.alias || first.id;
+            const relUrl = LIB_HOST + ['/api', 'v1', 'anime', 'releases', key].join('/');
+            const relRes = await fetch(relUrl, { headers: { 'Accept': 'application/json' } });
+            if (!relRes.ok) continue;
+            const relData = await relRes.json();
+            const eps = Array.isArray(relData.episodes) ? relData.episodes : [];
+            if (eps.length > 0) {
+                return eps.map((ep, i) => ({
+                    number: ep.ordinal || (i + 1),
+                    name: ep.name || '',
+                    hls_1080: ep.hls_1080 || '',
+                    hls_720: ep.hls_720 || '',
+                    hls_480: ep.hls_480 || ''
+                }));
+            }
+        } catch (e) {}
+    }
+    return [];
 }
 
 app.get('/api/anime', async (req, res) => {
     const search = (req.query.q || '').trim();
-
-    // 1. Основной запрос через Shikimori REST API
     try {
         const restUrl = SHIKI_HOST + ['/api', 'animes'].join('/') +
             '?limit=24&censored=true' +
             (search ? '&search=' + encodeURIComponent(search) : '&order=popularity');
         const r = await fetch(restUrl, { headers: SHIKI_HEADERS });
-        if (r.ok) {
-            const data = await r.json();
-            if (Array.isArray(data) && data.length > 0) {
-                return res.json(data.map(a => ({
-                    id: a.id,
-                    title: a.russian || a.name,
-                    poster: fixPoster(a.image && (a.image.original || a.image.preview)),
-                    score: a.score || '—',
-                    episodes: a.episodes || a.episodes_aired || 12,
-                    year: a.aired_on ? String(a.aired_on).slice(0, 4) : ''
-                })));
-            }
-        }
-    } catch (e) {}
+        if (!r.ok) return res.json([]);
+        const data = await r.json();
+        if (!Array.isArray(data)) return res.json([]);
 
-    // 2. Запасной запрос через Shikimori GraphQL API
-    try {
-        const safe = search.replace(/"/g, '');
-        const gqlQuery = safe
-            ? `query { animes(search: "${safe}", limit: 24) { id name russian score episodes airedOn { year } poster { mainUrl } } }`
-            : `query { animes(order: popularity, limit: 24) { id name russian score episodes airedOn { year } poster { mainUrl } } }`;
-        const gqlUrl = SHIKI_HOST + ['/api', 'graphql'].join('/');
-        const r2 = await fetch(gqlUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'User-Agent': 'AnimeSiteRoom/1.0'
-            },
-            body: JSON.stringify({ query: gqlQuery })
-        });
-        if (r2.ok) {
-            const json2 = await r2.json();
-            const animes = (json2.data && json2.data.animes) || [];
-            if (animes.length > 0) {
-                return res.json(animes.map(a => ({
-                    id: a.id,
-                    title: a.russian || a.name,
-                    poster: fixPoster(a.poster && a.poster.mainUrl),
-                    score: a.score || '—',
-                    episodes: a.episodes || 12,
-                    year: a.airedOn && a.airedOn.year ? a.airedOn.year : ''
-                })));
-            }
-        }
-    } catch (e2) {}
-
-    return res.json([]);
+        res.json(data.map(a => ({
+            id: a.id,
+            title: a.russian || a.name,
+            poster: fixUrl(SHIKI_HOST, a.image && (a.image.original || a.image.preview)),
+            score: a.score || '—',
+            status: STATUS_MAP[a.status] || 'Неизвестно',
+            statusRaw: a.status || '',
+            episodes: a.episodes || a.episodes_aired || '?',
+            year: a.aired_on ? String(a.aired_on).slice(0, 4) : ''
+        })));
+    } catch (e) {
+        res.status(500).json({ error: 'Ошибка загрузки каталога' });
+    }
 });
 
 app.get('/api/anime/:id', async (req, res) => {
     const id = String(req.params.id).replace(/[^0-9]/g, '');
     try {
-        const restUrl = SHIKI_HOST + ['/api', 'animes', id].join('/');
-        const r = await fetch(restUrl, { headers: SHIKI_HEADERS });
-        if (!r.ok) return res.status(r.status).json({ error: 'Shikimori вернул код ' + r.status });
-        const a = await r.json();
+        const animeUrl = SHIKI_HOST + ['/api', 'animes', id].join('/');
+        const rolesUrl = SHIKI_HOST + ['/api', 'animes', id, 'roles'].join('/');
+
+        const [rAnime, rRoles] = await Promise.all([
+            fetch(animeUrl, { headers: SHIKI_HEADERS }),
+            fetch(rolesUrl, { headers: SHIKI_HEADERS }).catch(() => null)
+        ]);
+
+        if (!rAnime.ok) return res.status(rAnime.status).json({ error: 'Тайтл не найден' });
+        const a = await rAnime.json();
+
+        const mainCharacters = [];
+        const supportingCharacters = [];
+        if (rRoles && rRoles.ok) {
+            const roles = await rRoles.json();
+            if (Array.isArray(roles)) {
+                for (const item of roles) {
+                    if (!item.character) continue;
+                    const ch = {
+                        name: item.character.russian || item.character.name,
+                        image: fixUrl(SHIKI_HOST, item.character.image && (item.character.image.original || item.character.image.preview))
+                    };
+                    if (Array.isArray(item.roles) && item.roles.includes('Main')) {
+                        mainCharacters.push(ch);
+                    } else if (Array.isArray(item.roles) && item.roles.includes('Supporting')) {
+                        supportingCharacters.push(ch);
+                    }
+                }
+            }
+        }
 
         const titleRu = a.russian || a.name;
+        const genres = Array.isArray(a.genres) ? a.genres.map(g => g.russian || g.name) : [];
         const cleanDesc = (a.description || 'Описание отсутствует.').replace(/\[.*?\]/g, '');
-
-        let episodesList = [];
-        try {
-            const libSearch = ['https://aniliberty.top', 'api', 'v1', 'app', 'search', 'releases'].join('/');
-            const rLib = await fetch(libSearch + '?query=' + encodeURIComponent(titleRu));
-            const libData = await rLib.json();
-            if (Array.isArray(libData) && libData.length > 0) {
-                const libRel = ['https://aniliberty.top', 'api', 'v1', 'anime', 'releases', libData[0].id].join('/');
-                const relRes = await fetch(libRel);
-                const relData = await relRes.json();
-                episodesList = relData.episodes || [];
-            }
-        } catch (err) {}
+        const streams = await fetchLibEpisodes([titleRu, a.name]);
 
         res.json({
             title: titleRu,
-            poster: fixPoster(a.image && (a.image.original || a.image.preview)),
+            origTitle: a.name || '',
+            poster: fixUrl(SHIKI_HOST, a.image && (a.image.original || a.image.preview)),
             score: a.score || '—',
-            episodesCount: a.episodes || a.episodes_aired || 12,
+            status: STATUS_MAP[a.status] || 'Неизвестно',
+            statusRaw: a.status || '',
+            kind: KIND_MAP[a.kind] || '',
+            year: a.aired_on ? String(a.aired_on).slice(0, 4) : '',
+            episodesCount: a.episodes || a.episodes_aired || 0,
+            genres: genres,
             description: cleanDesc,
-            streams: episodesList
+            mainCharacters: mainCharacters.slice(0, 12),
+            supportingCharacters: supportingCharacters.slice(0, 16),
+            streams: streams
         });
     } catch (e) {
         res.status(500).json({ error: 'Ошибка загрузки тайтла' });
@@ -123,4 +161,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log('Сервер запущен на порту ' + PORT));
+server.listen(PORT, () => console.log('anirom запущен на порту ' + PORT));
