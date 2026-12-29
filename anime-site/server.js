@@ -281,11 +281,51 @@ app.get('/api/anime/:id', async (req, res) => {
     }
 });
 
+// Что сейчас смотрят в каждой комнате
+const rooms = new Map();
+
+function currentState(room) {
+    const s = rooms.get(room);
+    if (!s) return null;
+    const passed = s.playing ? (Date.now() - s.updatedAt) / 1000 : 0;
+    return { animeId: s.animeId, ep: s.ep, time: s.time + passed, playing: s.playing };
+}
+
+function saveState(data) {
+    rooms.set(data.room, {
+        animeId: data.animeId,
+        ep: data.ep,
+        time: Number(data.time) || 0,
+        playing: !!data.playing,
+        updatedAt: Date.now()
+    });
+}
+
 io.on('connection', (socket) => {
-    socket.on('join-room', (roomId) => socket.join(roomId));
-    socket.on('video-action', (data) => socket.to(data.room).emit('video-action', data));
-    socket.on('chat-message', (data) => io.to(data.room).emit('chat-message', data));
+    socket.on('join-room', (roomId) => {
+        for (const r of socket.rooms) if (r !== socket.id && r !== roomId) socket.leave(r);
+        socket.join(roomId);
+        const state = currentState(roomId);
+        if (state) socket.emit('room-state', state);
+        else socket.emit('room-empty');
+    });
+    socket.on('request-state', (roomId) => {
+        const state = currentState(roomId);
+        if (state) socket.emit('room-state', state);
+    });
+    socket.on('video-select', (data) => {
+        saveState(data);
+        socket.to(data.room).emit('room-state', currentState(data.room));
+    });
+    socket.on('video-action', (data) => {
+        saveState({ ...data, playing: data.type === 'seek' ? data.playing : data.type === 'play' });
+        socket.to(data.room).emit('video-action', data);
+    });
+    socket.on('chat-message', (data) => socket.to(data.room).emit('chat-message', data));
 });
+
+// Забываем комнаты, из которых все вышли
+io.of('/').adapter.on('delete-room', (room) => rooms.delete(room));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log('anirom запущен на порту ' + PORT));
