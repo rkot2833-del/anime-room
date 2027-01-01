@@ -4,11 +4,13 @@ const { Server } = require('socket.io');
 const path = require('path');
 
 const app = express();
+app.set('trust proxy', 1); // Render стоит перед сервером
 const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/api/auth', require('./auth')());
 
 const SHIKI_HOST = 'https://shikimori.one';
 const SHIKI_HEADERS = {
