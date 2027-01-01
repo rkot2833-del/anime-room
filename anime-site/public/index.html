@@ -101,6 +101,21 @@ video { width: 100%; height: 100%; }
 .tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px; color: var(--muted); }
 .tab.active { background: var(--accent); color: #fff; }
 @media (max-width: 900px) { header { flex-wrap: wrap; height: auto; padding: 10px 14px; } .search-bar { order: 3; max-width: 100%; width: 100%; } .watch-view, .profile-grid { flex-direction: column; grid-template-columns: 1fr; } .chat-box { width: 100%; height: 340px; } .anime-details { flex-direction: column; } }
+@media (max-width: 900px) {
+  header { position: static; }
+  .container { padding: 10px; }
+  .watch-main { display: contents; }
+  .watch-view { gap: 10px; }
+  .watch-view > .chat-box, .watch-main > * { order: 5; }
+  .watch-main > .top-watch-bar { order: 0; }
+  .watch-main > .player-box { order: 1; position: sticky; top: 0; z-index: 40; border-radius: 8px; flex-shrink: 0; }
+  .watch-main > .player-note, .watch-main > .skip-bar { order: 2; }
+  .watch-main > .room-panel { order: 3; }
+  .watch-view > .chat-box { order: 4; height: 300px; }
+  input, select, textarea { font-size: 16px !important; }
+  .control-group input { min-width: 0; }
+  .anime-details img { align-self: center; }
+}
 </style>
 </head>
 <body>
@@ -166,11 +181,6 @@ video { width: 100%; height: 100%; }
                     <button class="btn btn-outline" onclick="joinRoom()">Войти</button>
                 </div>
                 <div class="control-group">
-                    <select id="playerSelect" onchange="onPlayerChange()">
-                        <option value="anilibria">Плеер: AniLibria</option>
-                        <option value="kodik">Плеер: Kodik</option>
-                    </select>
-                    <select id="voiceSelect" style="display:none;"><option>Озвучка: Все студии</option></select>
                     <select id="qualitySelect" onchange="changeQuality()">
                         <option value="hls_1080">1080p</option>
                         <option value="hls_720" selected>720p</option>
@@ -228,8 +238,11 @@ const player = document.getElementById('player');
 let hls = null;
 const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23334155'/><circle cx='50' cy='38' r='18' fill='%2394a3b8'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%2394a3b8'/></svg>";
 
-let allAccounts = JSON.parse(localStorage.getItem('animeAccountsDB') || '[]');
-let currentUser = JSON.parse(localStorage.getItem('animeCurrentUser') || 'null');
+// Старые аккаунты хранили пароли открытым текстом, удаляем их из браузера
+localStorage.removeItem('animeAccountsDB');
+localStorage.removeItem('animeCurrentUser');
+let authToken = localStorage.getItem('animeToken') || '';
+let currentUser = null;
 let authMode = 'reg', currentRoom = '', currentStreams = [];
 let currentAnimeId = null, openSeq = 0, muteUntil = 0, pendingSync = null, needResync = false;
 
@@ -253,19 +266,26 @@ function setTheme(mode) {
     localStorage.setItem('siteTheme', mode);
 }
 setTheme(localStorage.getItem('siteTheme') || 'dark');
+if (window.innerWidth <= 900) document.getElementById('qualitySelect').value = 'hls_480';
 
-setInterval(() => {
-    if (!player.paused && currentUser) {
-        currentUser.watchSeconds = (currentUser.watchSeconds || 0) + 30;
-        syncUserStorage();
-    }
-}, 30000);
-
-function syncUserStorage() {
-    localStorage.setItem('animeCurrentUser', JSON.stringify(currentUser));
-    const idx = allAccounts.findIndex(a => a.email === currentUser.email);
-    if (idx !== -1) { allAccounts[idx] = currentUser; localStorage.setItem('animeAccountsDB', JSON.stringify(allAccounts)); }
+async function api(path, body) {
+    const res = await fetch('/api/auth/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Ошибка сервера'), { status: res.status });
+    return data;
 }
+
+function addStats(seconds, episodes) {
+    if (!currentUser) return;
+    currentUser.watchSeconds += seconds;
+    currentUser.episodesWatched += episodes;
+    api('stats', { seconds: seconds, episodes: episodes }).catch(() => {});
+}
+setInterval(() => { if (!player.paused) addStats(30, 0); }, 30000);
 
 function updateAuthUI() {
     const area = document.getElementById('authArea');
@@ -277,7 +297,16 @@ function updateAuthUI() {
     }
 }
 updateAuthUI();
-if (!currentUser) openAuthModal('reg');
+
+async function restoreSession() {
+    if (!authToken) return openAuthModal('reg');
+    try {
+        currentUser = (await api('me')).user;
+        updateAuthUI();
+    } catch (e) {
+        if (e.status === 401) { authToken = ''; localStorage.removeItem('animeToken'); openAuthModal('login'); }
+    }
+}
 
 function openAuthModal(mode) { switchAuthTab(mode || 'reg'); document.getElementById('authModal').style.display = 'flex'; }
 function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
@@ -291,22 +320,19 @@ function switchAuthTab(mode) {
     document.getElementById('authEmail').style.display = mode === 'reg' ? 'block' : 'none';
 }
 
-function submitAuth() {
-    const u = document.getElementById('authUser').value.trim(), em = document.getElementById('authEmail').value.trim(), p = document.getElementById('authPass').value.trim();
-    if (authMode === 'reg') {
-        if (!u || !em || !p) return alert('Заполните ник, почту и пароль!');
-        if (allAccounts.some(a => a.email.toLowerCase() === em.toLowerCase())) return alert('Эта почта уже зарегистрирована!');
-        const newUser = { username: u, email: em, password: p, avatar: DEFAULT_AVATAR, bio: '', watchSeconds: 0, episodesWatched: 0 };
-        allAccounts.push(newUser); localStorage.setItem('animeAccountsDB', JSON.stringify(allAccounts));
-        currentUser = newUser; localStorage.setItem('animeCurrentUser', JSON.stringify(currentUser));
+async function submitAuth() {
+    const u = document.getElementById('authUser').value.trim(), em = document.getElementById('authEmail').value.trim(), p = document.getElementById('authPass').value;
+    if (authMode === 'reg' && (!u || !em || !p)) return alert('Заполните ник, почту и пароль!');
+    if (authMode !== 'reg' && (!u || !p)) return alert('Введите ник/почту и пароль!');
+    try {
+        const data = authMode === 'reg'
+            ? await api('register', { username: u, email: em, password: p })
+            : await api('login', { login: u, password: p });
+        authToken = data.token; currentUser = data.user;
+        localStorage.setItem('animeToken', authToken);
+        document.getElementById('authPass').value = '';
         updateAuthUI(); closeAuthModal();
-    } else {
-        if (!u || !p) return alert('Введите ник/почту и пароль!');
-        const found = allAccounts.find(a => (a.username.toLowerCase() === u.toLowerCase() || a.email.toLowerCase() === u.toLowerCase()) && a.password === p);
-        if (!found) return alert('Аккаунт не найден или неверный пароль!');
-        currentUser = found; localStorage.setItem('animeCurrentUser', JSON.stringify(currentUser));
-        updateAuthUI(); closeAuthModal();
-    }
+    } catch (e) { alert(e.message); }
 }
     function openProfilePage() {
     if (!currentUser) return openAuthModal('login');
@@ -323,16 +349,13 @@ function submitAuth() {
     document.getElementById('editBio').value = currentUser.bio || '';
 }
 
-function saveProfileChanges() {
+async function saveProfileChanges() {
     const newName = document.getElementById('editUsername').value.trim(), newEmail = document.getElementById('editEmail').value.trim(), newBio = document.getElementById('editBio').value.trim();
     if (!newName || !newEmail) return alert('Ник и почта не могут быть пустыми!');
-    const oldEmail = currentUser.email;
-    currentUser.username = newName; currentUser.email = newEmail; currentUser.bio = newBio;
-    const idx = allAccounts.findIndex(a => a.email === oldEmail);
-    if (idx !== -1) allAccounts[idx] = currentUser;
-    localStorage.setItem('animeAccountsDB', JSON.stringify(allAccounts));
-    localStorage.setItem('animeCurrentUser', JSON.stringify(currentUser));
-    updateAuthUI(); openProfilePage(); alert('Профиль сохранён!');
+    try {
+        currentUser = (await api('profile', { username: newName, email: newEmail, bio: newBio })).user;
+        updateAuthUI(); openProfilePage(); alert('Профиль сохранён!');
+    } catch (e) { alert(e.message); }
 }
 
 function uploadAvatar(event) {
@@ -347,8 +370,10 @@ function uploadAvatar(event) {
             const c = document.createElement('canvas'); c.width = w; c.height = h;
             c.getContext('2d').drawImage(img, 0, 0, w, h);
             const b64 = c.toDataURL('image/jpeg', 0.85);
-            currentUser.avatar = b64; syncUserStorage();
-            document.getElementById('profBigAva').src = b64; updateAuthUI();
+            api('profile', { avatar: b64 }).then((data) => {
+                currentUser = data.user;
+                document.getElementById('profBigAva').src = b64; updateAuthUI();
+            }).catch((err) => alert(err.message));
         };
         img.src = e.target.result;
     };
@@ -364,8 +389,7 @@ function openPublicProfile(pub) {
     document.getElementById('publicProfileModal').style.display = 'flex';
 }
 function closePublicProfile() { document.getElementById('publicProfileModal').style.display = 'none'; }
-function logout() { currentUser = null; localStorage.removeItem('animeCurrentUser'); updateAuthUI(); showCatalog(); openAuthModal('login'); }
-function onPlayerChange() { document.getElementById('voiceSelect').style.display = (document.getElementById('playerSelect').value === 'kodik') ? 'inline-block' : 'none'; }
+function logout() { api('logout', {}).catch(() => {}); authToken = ''; currentUser = null; localStorage.removeItem('animeToken'); updateAuthUI(); showCatalog(); openAuthModal('login'); }
 
 async function togglePiP() {
     try {
@@ -428,6 +452,7 @@ function skipSegment(type) {
 async function openAnime(id, epIndex = 0, fromRoom = false) {
     const seq = ++openSeq;
     currentAnimeId = id;
+    stalls = []; recoveries = 0;
     currentStreams = [];
     if (hls) { hls.destroy(); hls = null; }
     muteUntil = Date.now() + 1500;
@@ -483,6 +508,41 @@ async function openAnime(id, epIndex = 0, fromRoom = false) {
     }
 }
 
+let stalls = [], recoveries = 0;
+
+// Перезагружаем то же место, не сбивая время и паузу
+function reloadAt() {
+    if (player.readyState >= 1) pendingSync = { time: player.currentTime, playing: !player.paused, at: Date.now() };
+    playSelectedEpisode(false);
+}
+
+function watchHls(h) {
+    h.on(Hls.Events.ERROR, function (event, data) {
+        if (!data.fatal) return;
+        const note = document.getElementById('playerNote');
+        if (++recoveries > 3) { note.innerText = 'Видео не загружается. Попробуйте другое качество или обновите страницу.'; return; }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) h.recoverMediaError();
+        else if (data.details.indexOf('manifest') === 0) setTimeout(function () { if (h === hls) reloadAt(); }, 2000);
+        else setTimeout(function () { if (h === hls) h.startLoad(); }, 2000);
+    });
+    h.on(Hls.Events.FRAG_BUFFERED, function () { recoveries = 0; });
+}
+
+// Три подвисания за минуту: переключаемся на качество пониже
+player.addEventListener('waiting', function () {
+    if (player.seeking || player.currentTime < 5 || Date.now() < muteUntil) return;
+    const now = Date.now();
+    stalls = stalls.filter(function (t) { return now - t < 60000; });
+    stalls.push(now);
+    const sel = document.getElementById('qualitySelect');
+    if (stalls.length >= 3 && sel.selectedIndex < sel.options.length - 1) {
+        stalls = [];
+        sel.selectedIndex++;
+        reloadAt();
+        document.getElementById('playerNote').innerText = 'Видео подвисало, качество понижено до ' + sel.options[sel.selectedIndex].text + '.';
+    }
+});
+
 function playSelectedEpisode(countEp) {
     const idx = parseInt(document.getElementById('epSelect').value || '-1', 10);
     const ep = currentStreams[idx];
@@ -495,16 +555,14 @@ function playSelectedEpisode(countEp) {
     document.getElementById('playerNote').innerText = '';
     if (window.Hls && Hls.isSupported()) {
         if (hls) hls.destroy();
-        hls = new Hls();
+        hls = new Hls({ maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 30 });
+        watchHls(hls);
         hls.loadSource(url);
         hls.attachMedia(player);
     } else if (player.canPlayType('application/vnd.apple.mpegurl')) {
         player.src = url;
     }
-    if (countEp && currentUser) {
-        currentUser.episodesWatched = (currentUser.episodesWatched || 0) + 1;
-        syncUserStorage();
-    }
+    if (countEp) addStats(0, 1);
 }
 
 player.addEventListener('ended', function () {
@@ -627,6 +685,7 @@ function addChatMsg(pub, text) {
 }
 document.getElementById('searchInput').value = '';
 loadCatalog();
+restoreSession();
 </script>
 </body>
 </html>
